@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Circle, Puzzle, Search, Swords, Target, Users } from 'lucide-react'
+import { BookOpen, CheckCircle2, Circle, Puzzle, Search, Swords, Target, Users } from 'lucide-react'
 import { confidence, suggestedBot, tierOf, TIERS } from '../lib/levels'
 import { estimate, isBotGame, isToday, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
 import { PHASES, phaseErrors } from '../lib/analysis'
+import { todayQueue } from '../lib/openings'
 import { compareWith, PLATFORM_NAME } from '../lib/platforms'
 import { pct } from './Friends'
 import { isMotif, themeName } from '../lib/themes'
@@ -105,6 +106,8 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   ].filter(Boolean)
   const solvedPct = s.puzzles.length ? s.puzzles.filter((p) => p.solved).length / s.puzzles.length : 0
 
+  const oq = todayQueue(s.repertoire, s.cards)
+  const openingsDue = oq.review.length + oq.fresh.length
   const tasks = [
     {
       done: puzzlesToday >= DAILY_PUZZLES,
@@ -119,6 +122,13 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
       meta: `≈${bot.elo}`,
       icon: Swords,
       action: () => go({ name: 'play' }),
+    },
+    {
+      done: s.repertoire.length > 0 && openingsDue === 0,
+      label: s.repertoire.length ? 'Repasar tus aperturas' : 'Elegir tu repertorio de aperturas',
+      meta: s.repertoire.length ? (openingsDue ? `${openingsDue} para hoy` : 'al día') : '',
+      icon: BookOpen,
+      action: () => go({ name: 'openings' }),
     },
     {
       done: !!lastGame?.analysis,

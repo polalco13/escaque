@@ -1,0 +1,356 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Chess } from 'chess.js'
+import { ArrowLeft, ArrowRight, BookOpen, Check, Lightbulb, RotateCcw, X } from 'lucide-react'
+import { Board } from '../components/Board'
+import {
+  DEFAULT_REPERTOIRE,
+  lineById,
+  repertoireOf,
+  REPERTOIRES,
+  schedule,
+  todayQueue,
+  userPlies,
+  type Line,
+} from '../lib/openings'
+import { update, useStore } from '../lib/store'
+
+type Item = { id: string; learn: boolean }
+
+export function Openings({ onBack }: { onBack: () => void }) {
+  const s = useStore()
+  const [choosing, setChoosing] = useState(false)
+  const [session, setSession] = useState<{ items: Item[]; i: number; results: boolean[] } | null>(null)
+
+  if (!s.repertoire.length || choosing)
+    return <Chooser initial={s.repertoire.length ? s.repertoire : DEFAULT_REPERTOIRE} onDone={() => setChoosing(false)} />
+
+  if (session) {
+    const item = session.items[session.i]
+    if (!item) return <Summary results={session.results} onClose={() => setSession(null)} />
+    const line = lineById(item.id)!
+    const rep = repertoireOf(item.id)!
+    return (
+      <LineDrill
+        key={`${session.i}-${item.id}`}
+        line={line}
+        color={rep.color}
+        learn={item.learn}
+        progress={`${session.i + 1} de ${session.items.length}`}
+        onExit={() => setSession(null)}
+        onDone={(ok) => {
+          let items = session.items
+          if (item.learn) {
+            // Recién aprendida: vuelve a salir al final, ya sin pistas.
+            items = [...items, { id: item.id, learn: false }]
+          } else {
+            update((st) => ({ ...st, cards: { ...st.cards, [item.id]: schedule(st.cards[item.id], ok, Date.now()) } }))
+          }
+          setSession({ items, i: session.i + 1, results: item.learn ? session.results : [...session.results, ok] })
+        }}
+      />
+    )
+  }
+
+  const q = todayQueue(s.repertoire, s.cards)
+  const start = () =>
+    setSession({
+      items: [...q.review.map((id) => ({ id, learn: false })), ...q.fresh.map((id) => ({ id, learn: true }))],
+      i: 0,
+      results: [],
+    })
+
+  return (
+    <div className="page narrow">
+      <header className="page-head">
+        <button className="btn ghost back" onClick={onBack}>
+          <ArrowLeft size={18} strokeWidth={1.5} /> Entrenar
+        </button>
+        <p className="eyebrow">Aperturas</p>
+        <h1>Tu repertorio</h1>
+        <p className="muted">
+          Pocas líneas y bien sabidas. Cada día repasas las que tocan y aprendes como mucho tres nuevas: lo que aciertas
+          vuelve a salir cada vez más tarde; lo que fallas, pronto.
+        </p>
+      </header>
+
+      <section className="card stack">
+        <p className="eyebrow">Hoy</p>
+        {q.review.length + q.fresh.length ? (
+          <>
+            <p className="lead-sm">
+              {q.review.length > 0 && (
+                <>
+                  <strong>{q.review.length}</strong> por repasar
+                </>
+              )}
+              {q.review.length > 0 && q.fresh.length > 0 && ' · '}
+              {q.fresh.length > 0 && (
+                <>
+                  <strong>{q.fresh.length}</strong> {q.fresh.length === 1 ? 'nueva' : 'nuevas'}
+                </>
+              )}
+            </p>
+            <button className="btn primary big" onClick={start}>
+              <BookOpen size={20} strokeWidth={1.5} /> Empezar
+            </button>
+          </>
+        ) : (
+          <p className="muted">Todo al día. Vuelve mañana: el repaso funciona mejor en pequeñas dosis.</p>
+        )}
+      </section>
+
+      {REPERTOIRES.filter((r) => s.repertoire.includes(r.id)).map((r) => {
+        const known = r.lines.filter((l) => s.cards[l.id]).length
+        const solid = r.lines.filter((l) => (s.cards[l.id]?.box ?? 0) >= 4).length
+        return (
+          <section key={r.id} className="card stack">
+            <div className="row-between">
+              <div>
+                <p className="eyebrow">{r.color === 'w' ? 'Con blancas' : `Con negras contra 1.${r.against}`}</p>
+                <h3>{r.name}</h3>
+              </div>
+              <span className="muted">
+                {known}/{r.lines.length}
+              </span>
+            </div>
+            <div className="bar">
+              <span style={{ width: `${(known / r.lines.length) * 100}%` }} />
+            </div>
+            <ul className="line-list">
+              {r.lines.map((l) => {
+                const c = s.cards[l.id]
+                return (
+                  <li key={l.id}>
+                    <span className={`box-dots b${c?.box ?? 0}`} aria-label={`Nivel ${c?.box ?? 0} de 7`} />
+                    <span>{l.name}</span>
+                    <span className="muted meta">
+                      {!c ? 'nueva' : c.due <= Date.now() ? 'toca hoy' : `en ${Math.ceil((c.due - Date.now()) / 86_400_000)} d`}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="fine">
+              {solid} {solid === 1 ? 'línea dominada' : 'líneas dominadas'} (vista y acertada varias veces seguidas).
+            </p>
+          </section>
+        )
+      })}
+
+      <button className="btn ghost" onClick={() => setChoosing(true)}>
+        Cambiar de repertorio
+      </button>
+    </div>
+  )
+}
+
+function Chooser({ initial, onDone }: { initial: string[]; onDone: () => void }) {
+  const [white, setWhite] = useState(initial.find((id) => REPERTOIRES.find((r) => r.id === id)?.color === 'w') ?? 'londres')
+  const blacks = REPERTOIRES.filter((r) => r.color === 'b')
+  const whites = REPERTOIRES.filter((r) => r.color === 'w')
+
+  const save = () => {
+    update((st) => ({ ...st, repertoire: [white, ...blacks.map((r) => r.id)], repertoireAt: Date.now() }))
+    onDone()
+  }
+
+  return (
+    <div className="page narrow">
+      <header className="page-head">
+        <p className="eyebrow">Aperturas</p>
+        <h1>Elige tu repertorio</h1>
+        <p className="muted">
+          Un sistema con blancas y dos defensas con negras. Son sólidas y con pocas líneas: lo importante es entender el
+          plan, no memorizar 20 jugadas.
+        </p>
+      </header>
+      <section className="card stack">
+        <p className="eyebrow">Con blancas</p>
+        {whites.map((r) => (
+          <button key={r.id} className={`choice ${white === r.id ? 'is-active' : ''}`} onClick={() => setWhite(r.id)}>
+            <strong>
+              {r.name}
+              {r.id === 'londres' ? ' · recomendado' : ''}
+            </strong>
+            <span className="muted">{r.summary}</span>
+          </button>
+        ))}
+      </section>
+      <section className="card stack">
+        <p className="eyebrow">Con negras</p>
+        {blacks.map((r) => (
+          <div key={r.id} className="choice static">
+            <strong>
+              {r.name} <span className="muted">· contra 1.{r.against}</span>
+            </strong>
+            <span className="muted">{r.summary}</span>
+          </div>
+        ))}
+      </section>
+      <button className="btn primary big" onClick={save}>
+        Guardar repertorio
+      </button>
+    </div>
+  )
+}
+
+function uciOf(fen: string, san: string) {
+  const m = new Chess(fen).move(san)
+  return { from: m.from, to: m.to }
+}
+
+function LineDrill({
+  line,
+  color,
+  learn,
+  progress,
+  onDone,
+  onExit,
+}: {
+  line: Line
+  color: 'w' | 'b'
+  learn: boolean
+  progress: string
+  onDone: (ok: boolean) => void
+  onExit: () => void
+}) {
+  const chess = useRef(new Chess())
+  const [fen, setFen] = useState(chess.current.fen())
+  const [ply, setPly] = useState(0)
+  const [lastMove, setLastMove] = useState<[string, string] | null>(null)
+  const [wrong, setWrong] = useState<string | null>(null)
+  const [missed, setMissed] = useState(false)
+  const mine = useMemo(() => new Set(userPlies(line.moves.length, color)), [line, color])
+  const done = ply >= line.moves.length
+  const myTurn = !done && mine.has(ply)
+
+  const play = (san: string) => {
+    const m = chess.current.move(san)
+    setFen(chess.current.fen())
+    setLastMove([m.from, m.to])
+    setPly((p) => p + 1)
+  }
+
+  // El rival juega solo.
+  useEffect(() => {
+    if (done || myTurn) return
+    const t = setTimeout(() => play(line.moves[ply]), ply === 0 ? 500 : 450)
+    return () => clearTimeout(t)
+  }, [ply, done, myTurn, line])
+
+  const expected = myTurn ? uciOf(fen, line.moves[ply]) : null
+  const showHint = (learn || wrong) && expected
+
+  const onMove = (from: string, to: string) => {
+    if (!myTurn || !expected) return false
+    // Soltar la pieza en su casilla o en una casilla imposible no cuenta como fallo.
+    if (from === to) return false
+    try {
+      new Chess(fen).move({ from, to, promotion: 'q' })
+    } catch {
+      return false
+    }
+    if (from === expected.from && to === expected.to) {
+      setWrong(null)
+      play(line.moves[ply])
+      return true
+    }
+    // Jugada equivocada: no se aplica, se enseña la buena y hay que jugarla.
+    if (!learn) setMissed(true)
+    setWrong(line.moves[ply])
+    return false
+  }
+
+  return (
+    <div className="play">
+      <div className="play-board">
+        <div className="test-progress">
+          <span>
+            {learn ? 'Aprender' : 'Repasar'} · {progress}
+          </span>
+        </div>
+        <Board
+          fen={fen}
+          orientation={color === 'w' ? 'white' : 'black'}
+          onMove={onMove}
+          interactive={myTurn}
+          lastMove={lastMove}
+          arrows={showHint ? [{ startSquare: expected.from, endSquare: expected.to, color: wrong ? 'rgba(228,107,93,.85)' : 'rgba(127,194,138,.9)' }] : []}
+        />
+      </div>
+      <aside className="play-side card">
+        <p className="eyebrow">{repertoireOf(line.id)?.name}</p>
+        <h2 className="puzzle-prompt">{line.name}</h2>
+        <ol className="line-moves">
+          {line.moves.slice(0, ply).map((m, i) => (
+            <li key={i} className={mine.has(i) ? 'mine' : ''}>
+              {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
+              {m}
+            </li>
+          ))}
+        </ol>
+        {done ? (
+          <div className="result">
+            <h2 className={`result-title ${learn || !missed ? 'win' : 'loss'}`}>
+              {learn ? (
+                <>
+                  <Lightbulb size={26} strokeWidth={1.5} /> Línea vista
+                </>
+              ) : missed ? (
+                <>
+                  <X size={26} strokeWidth={1.5} /> Con fallos
+                </>
+              ) : (
+                <>
+                  <Check size={26} strokeWidth={1.5} /> Perfecta
+                </>
+              )}
+            </h2>
+            <p className="lesson">{line.idea}</p>
+            <p className="fine">
+              {learn
+                ? 'Ahora saldrá otra vez sin pistas para fijarla.'
+                : missed
+                  ? 'Volverá a salir pronto.'
+                  : 'Saldrá de nuevo más adelante.'}
+            </p>
+            <button className="btn primary" onClick={() => onDone(learn || !missed)}>
+              Siguiente <ArrowRight size={18} strokeWidth={1.5} />
+            </button>
+          </div>
+        ) : (
+          <>
+            {learn && <p className="muted">Juega la jugada que marca la flecha verde. Fíjate en el plan.</p>}
+            {!learn && !wrong && <p className="muted">{myTurn ? 'Tu jugada.' : 'Juega el rival…'}</p>}
+            {wrong && (
+              <p className="error">
+                No es esa. Aquí se juega <strong>{wrong}</strong>: juégala para seguir.
+              </p>
+            )}
+            {learn && <p className="lesson">{line.idea}</p>}
+          </>
+        )}
+        <button className="btn ghost" onClick={onExit}>
+          Salir
+        </button>
+      </aside>
+    </div>
+  )
+}
+
+function Summary({ results, onClose }: { results: boolean[]; onClose: () => void }) {
+  const ok = results.filter(Boolean).length
+  return (
+    <div className="page narrow center">
+      <p className="eyebrow">Repaso terminado</p>
+      <p className="hero-number">
+        {ok}/{results.length}
+      </p>
+      <h1>{ok === results.length ? 'Sin un fallo' : 'Líneas sin fallos'}</h1>
+      <p className="muted">Las que has fallado volverán a salir pronto; las demás, dentro de unos días.</p>
+      <button className="btn primary big" onClick={onClose}>
+        <RotateCcw size={20} strokeWidth={1.5} /> Volver al repertorio
+      </button>
+    </div>
+  )
+}

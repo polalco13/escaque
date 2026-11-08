@@ -16,6 +16,10 @@ const base = (over: Partial<State> = {}): State => ({
   epoch: '0',
   epochAt: 0,
   profileAt: 0,
+  repertoire: [],
+  repertoireAt: 0,
+  cards: {},
+  endgames: {},
   ...over,
 })
 
@@ -103,6 +107,42 @@ describe('fusión de progreso entre dispositivos', () => {
     const empateNube = base({ friends: [friend('nube')], profileAt: 5 })
     const empateLocal = base({ friends: [friend('local')], profileAt: 5 })
     expect(mergeStates(empateLocal, empateNube).friends[0].id).toBe('nube')
+  })
+
+  it('aperturas y finales: en cada línea o final gana lo más reciente', () => {
+    const card = (box: number, last: number) => ({ box, due: last, reviews: box, lapses: 0, last })
+    const a = base({ cards: { x: card(3, 10), y: card(1, 30) }, endgames: { e: { solved: false, tries: 1, last: 5 } } })
+    const b = base({ cards: { x: card(4, 20), z: card(1, 1) }, endgames: { e: { solved: true, best: 12, tries: 2, last: 9 } } })
+    const m = mergeStates(a, b)
+    expect(m.cards.x.box).toBe(4)
+    expect(Object.keys(m.cards).sort()).toEqual(['x', 'y', 'z'])
+    expect(m.endgames.e.solved).toBe(true)
+  })
+
+  it('un final superado no se deshace al fusionar con un intento fallido más nuevo', () => {
+    const movil = base({ endgames: { lucena: { solved: true, best: 12, tries: 3, last: 5 } } })
+    const portatil = base({ endgames: { lucena: { solved: false, tries: 1, last: 9 } } })
+    const m = mergeStates(portatil, movil)
+    expect(m.endgames.lucena).toEqual({ solved: true, best: 12, tries: 3, last: 9 })
+  })
+
+  it('acepta un estado de la nube guardado por una versión anterior (sin campos nuevos)', () => {
+    const antiguo = { ...base({ games: [game('a', 1)] }) } as Partial<State>
+    delete antiguo.cards
+    delete antiguo.endgames
+    delete antiguo.repertoire
+    delete antiguo.repertoireAt
+    const m = mergeStates(base({ cards: { x: { box: 1, due: 0, reviews: 1, lapses: 0, last: 1 } } }), antiguo as State, { join: true })
+    expect(m.games).toHaveLength(1)
+    expect(Object.keys(m.cards)).toEqual(['x'])
+    expect(m.repertoire).toEqual([])
+  })
+
+  it('el repertorio elegido sale del lado que lo cambió por última vez', () => {
+    const a = base({ repertoire: ['londres'], repertoireAt: 5 })
+    const b = base({ repertoire: ['italiana'], repertoireAt: 9 })
+    expect(mergeStates(a, b).repertoire).toEqual(['italiana'])
+    expect(mergeStates(b, a).repertoire).toEqual(['italiana'])
   })
 
   it('fusionar algo consigo mismo no cambia nada', () => {

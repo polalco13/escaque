@@ -1,4 +1,31 @@
-import { isBotGame, type GameRecord, type State } from './store'
+import { isBotGame, normalize, type EndgameResult, type GameRecord, type State } from './store'
+
+/** Une dos diccionarios quedándose, en cada clave, con lo más reciente (`last`). */
+function newestByKey<T extends { last: number }>(a: Record<string, T>, b: Record<string, T>) {
+  const out = { ...a }
+  for (const [k, v] of Object.entries(b)) if (!out[k] || v.last >= out[k].last) out[k] = v
+  return out
+}
+
+/** En los finales, superado no se pierde nunca y el récord es el mejor de los dos. */
+function mergeEndgames(a: Record<string, EndgameResult>, b: Record<string, EndgameResult>) {
+  const out = { ...a }
+  for (const [k, y] of Object.entries(b)) {
+    const x = out[k]
+    if (!x) {
+      out[k] = y
+      continue
+    }
+    const bests = [x.best, y.best].filter((v): v is number => typeof v === 'number')
+    out[k] = {
+      solved: x.solved || y.solved,
+      best: bests.length ? Math.min(...bests) : undefined,
+      tries: Math.max(x.tries, y.tries),
+      last: Math.max(x.last, y.last),
+    }
+  }
+  return out
+}
 
 function union<T>(a: T[], b: T[], key: (t: T) => string, pick: (x: T, y: T) => T = (x) => x) {
   const out = new Map<string, T>()
@@ -29,7 +56,10 @@ const keepAnalysed = (x: GameRecord, y: GameRecord) => (x.analysis ? x : y.analy
  * - Ratings: del dispositivo con la actividad más reciente (en empate, la nube).
  * - Cuentas y amigos: del lado que los cambió por última vez (`profileAt`; en empate, la nube).
  */
-export function mergeStates(local: State, remote: State, opts: { join?: boolean } = {}): State {
+export function mergeStates(localIn: State, remoteIn: State, opts: { join?: boolean } = {}): State {
+  // La nube puede tener un estado guardado por una versión anterior, sin los campos nuevos.
+  const local = normalize(localIn)
+  const remote = normalize(remoteIn)
   let a = local
   let b = remote
   if (!opts.join && local.epoch !== remote.epoch) {
@@ -37,7 +67,16 @@ export function mergeStates(local: State, remote: State, opts: { join?: boolean 
     const loser = winner === local ? remote : local
     const after = <T extends { ts: number }>(xs: T[]) => xs.filter((x) => x.ts > winner.epochAt)
     a = winner
-    b = { ...winner, games: after(loser.games), puzzles: after(loser.puzzles), history: after(loser.history) }
+    const afterRec = <T extends { last: number }>(r: Record<string, T>) =>
+      Object.fromEntries(Object.entries(r).filter(([, v]) => v.last > winner.epochAt))
+    b = {
+      ...winner,
+      games: after(loser.games),
+      puzzles: after(loser.puzzles),
+      history: after(loser.history),
+      cards: afterRec(loser.cards),
+      endgames: afterRec(loser.endgames),
+    }
   }
   const epochSide = opts.join ? remote : a
   const newer = lastActivity(a) > lastActivity(b) ? a : b
@@ -49,6 +88,10 @@ export function mergeStates(local: State, remote: State, opts: { join?: boolean 
     me: profiles.me,
     friends: profiles.friends,
     profileAt: profiles.profileAt,
+    repertoire: (a.repertoireAt > b.repertoireAt ? a : b).repertoire,
+    repertoireAt: Math.max(a.repertoireAt, b.repertoireAt),
+    cards: newestByKey(a.cards, b.cards),
+    endgames: mergeEndgames(a.endgames, b.endgames),
     testDone: a.testDone || b.testDone,
     testCount: Math.max(a.testCount, b.testCount),
     games: union(a.games, b.games, (g) => g.id, keepAnalysed).sort((x, y) => x.ts - y.ts),

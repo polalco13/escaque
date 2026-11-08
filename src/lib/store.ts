@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { combine, newRating, type Rating } from './rating'
 import type { Analysis } from './analysis'
 import { mainRating, type Account, type Platform, type Profile } from './platforms'
+import type { Card } from './openings'
 
 export type PuzzleAttempt = { id: string; rating: number; solved: boolean; themes: string[]; ts: number }
 
@@ -28,6 +29,8 @@ export type GameRecord = {
   url?: string
 }
 
+export type EndgameResult = { solved: boolean; best?: number; tries: number; last: number }
+
 export type Friend = { id: string; name: string; account: Account; profile?: Profile; error?: string }
 
 export type State = {
@@ -46,6 +49,12 @@ export type State = {
   epochAt: number
   /** Última vez que cambiaste tus cuentas o tus amigos (para fusionarlos bien entre dispositivos). */
   profileAt: number
+  /** Repertorios de aperturas elegidos y cuándo se eligieron. */
+  repertoire: string[]
+  repertoireAt: number
+  /** Tarjetas de repaso por línea de apertura. */
+  cards: Record<string, Card>
+  endgames: Record<string, EndgameResult>
 }
 
 export const TEST_LENGTH = 15
@@ -64,6 +73,10 @@ const initial = (): State => ({
   epoch: '0',
   epochAt: 0,
   profileAt: 0,
+  repertoire: [],
+  repertoireAt: 0,
+  cards: {},
+  endgames: {},
 })
 
 function load(): State {
@@ -133,8 +146,11 @@ export function update(fn: (s: State) => State) {
 
 /** Sustituye el estado por el que llega de la sincronización. */
 export function replaceState(next: State) {
-  commit({ ...initial(), ...next })
+  commit(normalize(next))
 }
+
+/** Completa con valores por defecto un estado guardado por una versión anterior de la app. */
+export const normalize = (s: Partial<State>): State => ({ ...initial(), ...s })
 
 export function resetAll() {
   update(() => ({ ...initial(), epoch: crypto.randomUUID(), epochAt: Date.now() }))
