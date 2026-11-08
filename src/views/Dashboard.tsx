@@ -1,0 +1,271 @@
+import { useEffect, useState } from 'react'
+import { CheckCircle2, Circle, Puzzle, Search, Swords, Target } from 'lucide-react'
+import { confidence, suggestedBot, tierOf, TIERS } from '../lib/levels'
+import { estimate, isToday, TEST_LENGTH, useStore, type State } from '../lib/store'
+import { isMotif, themeName } from '../lib/themes'
+import type { View } from '../App'
+
+type Props = { go: (v: View) => void }
+
+const DAILY_PUZZLES = 10
+
+function useCountUp(target: number) {
+  const [v, setV] = useState(target)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setV(target)
+      return
+    }
+    const from = Math.max(0, target - 400)
+    const t0 = performance.now()
+    let raf = 0
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 1100)
+      setV(Math.round(from + (target - from) * (1 - (1 - k) ** 4)))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target])
+  return v
+}
+
+function themeStats(s: State) {
+  const map = new Map<string, { n: number; ok: number }>()
+  for (const p of s.puzzles)
+    for (const t of p.themes.filter(isMotif)) {
+      const e = map.get(t) ?? { n: 0, ok: 0 }
+      e.n++
+      if (p.solved) e.ok++
+      map.set(t, e)
+    }
+  return [...map.entries()]
+    .filter(([, e]) => e.n >= 3)
+    .map(([t, e]) => ({ t, n: e.n, pct: e.ok / e.n }))
+    .sort((a, b) => a.pct - b.pct)
+}
+
+export function Dashboard({ go }: Props) {
+  const s = useStore()
+  const est = estimate(s)
+
+  if (!est) {
+    return (
+      <div className="page narrow onboarding">
+        <p className="eyebrow">Bienvenido</p>
+        <h1 className="display">Primero, averigüemos tu nivel.</h1>
+        <p className="lead">
+          {TEST_LENGTH} puzzles que se adaptan a ti: si aciertas, el siguiente es más difícil; si fallas, más fácil. Unos
+          diez minutos. Al acabar sabrás tu Elo estimado y por dónde empezar.
+        </p>
+        <button className="btn primary big" onClick={() => go({ name: 'puzzles', mode: 'test' })}>
+          <Target size={20} strokeWidth={1.5} /> Empezar el test{s.testCount ? ` (${s.testCount}/${TEST_LENGTH})` : ''}
+        </button>
+        <button className="btn ghost" onClick={() => go({ name: 'play' })}>
+          Prefiero jugar directamente
+        </button>
+      </div>
+    )
+  }
+
+  return <Panel s={s} est={est} go={go} />
+}
+
+function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (v: View) => void }) {
+  const r = Math.round(est.r)
+  const shown = useCountUp(r)
+  const { tier, next, progress } = tierOf(r)
+  const bot = suggestedBot(est.r)
+  const puzzlesToday = s.puzzles.filter((p) => isToday(p.ts)).length
+  const gamesToday = s.games.filter((g) => isToday(g.ts))
+  const lastGame = s.games[s.games.length - 1]
+  const themes = themeStats(s)
+  const weak = themes.slice(0, 3)
+  const strong = themes.slice(-3).reverse().filter((t) => !weak.includes(t))
+  const analysed = s.games.flatMap((g) => (g.analysis?.accuracy != null ? [g.analysis.accuracy] : [])).slice(-5)
+  const avgAcc = analysed.length ? analysed.reduce((a, x) => a + x, 0) / analysed.length : null
+  const wins = s.games.filter((g) => g.result === 'win').length
+  const draws = s.games.filter((g) => g.result === 'draw').length
+  const solvedPct = s.puzzles.length ? s.puzzles.filter((p) => p.solved).length / s.puzzles.length : 0
+
+  const tasks = [
+    {
+      done: puzzlesToday >= DAILY_PUZZLES,
+      label: `${DAILY_PUZZLES} puzzles de táctica`,
+      meta: `${Math.min(puzzlesToday, DAILY_PUZZLES)}/${DAILY_PUZZLES}`,
+      icon: Puzzle,
+      action: () => go({ name: 'puzzles', mode: 'train' }),
+    },
+    {
+      done: gamesToday.length > 0,
+      label: `Una partida contra el nivel ${bot.level}`,
+      meta: `≈${bot.elo}`,
+      icon: Swords,
+      action: () => go({ name: 'play' }),
+    },
+    {
+      done: !!lastGame?.analysis,
+      label: 'Revisar tu última partida',
+      meta: lastGame ? '' : 'sin partidas',
+      icon: Search,
+      action: () => lastGame && go({ name: 'review', gameId: lastGame.id }),
+    },
+  ]
+
+  return (
+    <div className="page">
+      <section className="hero card">
+        <div className="hero-main">
+          <p className="eyebrow">Tu nivel ahora</p>
+          <p className="hero-number" aria-label={`Elo estimado ${r}`}>
+            {shown}
+          </p>
+          <p className="hero-tier">{tier.name}</p>
+          <p className="fine">
+            Elo estimado ± {Math.round(est.rd * 2)} · seguridad {confidence(est.rd)}
+          </p>
+        </div>
+        <div className="hero-side">
+          <div className="ladder" aria-hidden="true">
+            {TIERS.map((t) => (
+              <span key={t.name} className={t.min <= r ? 'on' : ''} title={t.name} />
+            ))}
+          </div>
+          {next ? (
+            <>
+              <div className="bar big">
+                <span style={{ width: `${progress * 100}%` }} />
+              </div>
+              <p className="muted">
+                Te faltan <strong>{next.min - r} puntos</strong> para <strong>{next.name}</strong>.
+              </p>
+            </>
+          ) : (
+            <p className="muted">Estás en lo más alto de la escala.</p>
+          )}
+          <p className="focus">
+            <span className="eyebrow">En qué centrarte</span>
+            {tier.focus}
+          </p>
+        </div>
+      </section>
+
+      <section className="grid-2">
+        <div className="card">
+          <p className="eyebrow">Hoy toca</p>
+          <ul className="tasks">
+            {tasks.map((t) => (
+              <li key={t.label}>
+                <button onClick={t.action} className={t.done ? 'done' : ''}>
+                  {t.done ? (
+                    <CheckCircle2 size={20} strokeWidth={1.5} className="ok" />
+                  ) : (
+                    <Circle size={20} strokeWidth={1.5} />
+                  )}
+                  <t.icon size={16} strokeWidth={1.5} className="muted" />
+                  <span>{t.label}</span>
+                  <span className="muted meta">{t.meta}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="card">
+          <p className="eyebrow">Evolución</p>
+          <HistoryChart points={s.history} />
+        </div>
+      </section>
+
+      <section className="stats">
+        <div className="card stat">
+          <p className="eyebrow">Táctica</p>
+          <p className="stat-big">{Math.round(s.puzzle.r)}</p>
+          <p className="muted">
+            {s.puzzles.length} puzzles · {Math.round(solvedPct * 100)}% resueltos
+          </p>
+        </div>
+        <div className="card stat">
+          <p className="eyebrow">Partidas</p>
+          <p className="stat-big">{s.games.length ? Math.round(s.game.r) : '—'}</p>
+          <p className="muted">
+            {wins} ganadas · {draws} tablas · {s.games.length - wins - draws} perdidas
+          </p>
+        </div>
+        <div className="card stat">
+          <p className="eyebrow">Precisión media</p>
+          <p className="stat-big">{avgAcc === null ? '—' : `${Math.round(avgAcc)}%`}</p>
+          <p className="muted">{analysed.length ? `últimas ${analysed.length} analizadas` : 'analiza una partida'}</p>
+        </div>
+      </section>
+
+      <section className="card">
+        <p className="eyebrow">Táctica por temas</p>
+        {themes.length ? (
+          <div className="themes">
+            <div>
+              <h3>A mejorar</h3>
+              {weak.map((t) => (
+                <ThemeBar key={t.t} {...t} />
+              ))}
+            </div>
+            <div>
+              <h3>Tus puntos fuertes</h3>
+              {strong.length ? strong.map((t) => <ThemeBar key={t.t} {...t} />) : <p className="muted">Aún pocos datos.</p>}
+            </div>
+          </div>
+        ) : (
+          <p className="muted">Resuelve unos cuantos puzzles más y aquí verás qué temas te cuestan.</p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function ThemeBar({ t, n, pct }: { t: string; n: number; pct: number }) {
+  return (
+    <div className="theme-bar">
+      <span>{themeName(t)}</span>
+      <div className="bar">
+        <span style={{ width: `${pct * 100}%` }} />
+      </div>
+      <span className="muted">
+        {Math.round(pct * 100)}% · {n}
+      </span>
+    </div>
+  )
+}
+
+function HistoryChart({ points }: { points: { ts: number; r: number }[] }) {
+  if (points.length < 2) return <p className="muted">Aquí verás cómo sube tu nivel día a día.</p>
+  const W = 600
+  const H = 160
+  const rs = points.map((p) => p.r)
+  const min = Math.min(...rs) - 20
+  const max = Math.max(...rs) + 20
+  const x = (i: number) => (i / (points.length - 1)) * W
+  const y = (r: number) => H - ((r - min) / (max - min)) * H
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.r).toFixed(1)}`).join(' ')
+  const first = points[0].r
+  const last = points[points.length - 1].r
+  return (
+    <div className="history">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`De ${first} a ${last}`}>
+        <defs>
+          <linearGradient id="hist" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="var(--accent)" stopOpacity=".35" />
+            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${d} L${W},${H} L0,${H} Z`} fill="url(#hist)" />
+        <path d={d} fill="none" stroke="var(--accent)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <p className="muted">
+        {first} → <strong>{last}</strong>{' '}
+        <span className={last >= first ? 'up' : 'down'}>
+          ({last >= first ? '+' : ''}
+          {last - first})
+        </span>
+      </p>
+    </div>
+  )
+}
