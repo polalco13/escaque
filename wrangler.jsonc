@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "escaque",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // La app (Vite) se sirve como estáticos; solo /api/* pasa por el Worker.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "escaque",
+      "database_id": "30b9702e-6545-4368-9d5c-17662ececda4"
+    }
+  ],
+  "observability": { "enabled": true }
+}

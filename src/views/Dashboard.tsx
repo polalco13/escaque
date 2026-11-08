@@ -7,6 +7,7 @@ import { compareWith, PLATFORM_NAME } from '../lib/platforms'
 import { pct } from './Friends'
 import { isMotif, themeName } from '../lib/themes'
 import type { View } from '../App'
+import { SyncCard } from '../components/SyncCard'
 
 type Props = { go: (v: View) => void }
 
@@ -70,6 +71,7 @@ export function Dashboard({ go }: Props) {
         <button className="btn ghost" onClick={() => go({ name: 'play' })}>
           Prefiero jugar directamente
         </button>
+        <SyncCard />
       </div>
     )
   }
@@ -238,6 +240,8 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
           <p className="muted">Resuelve unos cuantos puzzles más y aquí verás qué temas te cuestan.</p>
         )}
       </section>
+
+      <SyncCard />
     </div>
   )
 }

@@ -41,6 +41,11 @@ export type State = {
   /** Tus cuentas de Lichess y Chess.com (como mucho una de cada). */
   me: Profile[]
   friends: Friend[]
+  /** Cambia al borrar el progreso, para que el borrado gane al sincronizar. */
+  epoch: string
+  epochAt: number
+  /** Última vez que cambiaste tus cuentas o tus amigos (para fusionarlos bien entre dispositivos). */
+  profileAt: number
 }
 
 export const TEST_LENGTH = 15
@@ -56,6 +61,9 @@ const initial = (): State => ({
   history: [],
   me: [],
   friends: [],
+  epoch: '0',
+  epochAt: 0,
+  profileAt: 0,
 })
 
 function load(): State {
@@ -95,12 +103,15 @@ export function estimate(s: State) {
   return combine(parts)
 }
 
-export function update(fn: (s: State) => State) {
-  const next = fn(state)
-  const est = estimate(next)
-  const last = next.history[next.history.length - 1]
-  if (est && Math.round(est.r) !== last?.r)
-    next.history = [...next.history, { ts: Date.now(), r: Math.round(est.r) }].slice(-1000)
+const localChange = new Set<() => void>()
+
+/** Avisa cuando cambia el progreso en este dispositivo (no cuando llega de la nube). */
+export function onLocalChange(f: () => void) {
+  localChange.add(f)
+  return () => localChange.delete(f)
+}
+
+function commit(next: State) {
   state = next
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
@@ -110,8 +121,23 @@ export function update(fn: (s: State) => State) {
   subs.forEach((f) => f())
 }
 
+export function update(fn: (s: State) => State) {
+  const next = fn(state)
+  const est = estimate(next)
+  const last = next.history[next.history.length - 1]
+  if (est && Math.round(est.r) !== last?.r)
+    next.history = [...next.history, { ts: Date.now(), r: Math.round(est.r) }].slice(-1000)
+  commit(next)
+  localChange.forEach((f) => f())
+}
+
+/** Sustituye el estado por el que llega de la sincronización. */
+export function replaceState(next: State) {
+  commit({ ...initial(), ...next })
+}
+
 export function resetAll() {
-  update(() => initial())
+  update(() => ({ ...initial(), epoch: crypto.randomUUID(), epochAt: Date.now() }))
 }
 
 const subscribe = (f: () => void) => {

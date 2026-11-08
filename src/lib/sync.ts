@@ -11,11 +11,11 @@ export function errorText(e: unknown, a: Account) {
 export async function saveAccount(platform: Platform, username: string) {
   const u = username.trim()
   if (!u) {
-    update((s) => ({ ...s, me: s.me.filter((p) => p.account.platform !== platform) }))
+    update((s) => ({ ...s, me: s.me.filter((p) => p.account.platform !== platform), profileAt: Date.now() }))
     return
   }
   const profile = await fetchProfile({ platform, username: u })
-  update((s) => ({ ...s, me: [...s.me.filter((p) => p.account.platform !== platform), profile] }))
+  update((s) => ({ ...s, me: [...s.me.filter((p) => p.account.platform !== platform), profile], profileAt: Date.now() }))
 }
 
 export async function addFriend(name: string, account: Account) {
@@ -23,11 +23,12 @@ export async function addFriend(name: string, account: Account) {
   update((s) => ({
     ...s,
     friends: [...s.friends, { id: crypto.randomUUID(), name: name.trim() || account.username, account, profile }],
+    profileAt: Date.now(),
   }))
 }
 
 export function removeFriend(id: string) {
-  update((s) => ({ ...s, friends: s.friends.filter((f) => f.id !== id) }))
+  update((s) => ({ ...s, friends: s.friends.filter((f) => f.id !== id), profileAt: Date.now() }))
 }
 
 const STALE_MS = 6 * 60 * 60 * 1000

@@ -1167,3 +1167,28 @@ a.icon-btn {
     justify-self: end;
   }
 }
+
+/* Sincronización */
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 500;
+}
+
+.qr {
+  display: block;
+  width: 200px;
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+
+.onboarding .card {
+  margin-top: 24px;
+}
+
+.onboarding .card .btn {
+  align-self: stretch;
+}
