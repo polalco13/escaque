@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Circle, Puzzle, Search, Swords, Target } from 'lucide-react'
+import { CheckCircle2, Circle, Puzzle, Search, Swords, Target, Users } from 'lucide-react'
 import { confidence, suggestedBot, tierOf, TIERS } from '../lib/levels'
-import { estimate, isToday, TEST_LENGTH, useStore, type State } from '../lib/store'
+import { estimate, isBotGame, isToday, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
+import { PHASES, phaseErrors } from '../lib/analysis'
+import { compareWith, PLATFORM_NAME } from '../lib/platforms'
+import { pct } from './Friends'
 import { isMotif, themeName } from '../lib/themes'
 import type { View } from '../App'
 
@@ -61,6 +64,9 @@ export function Dashboard({ go }: Props) {
         <button className="btn primary big" onClick={() => go({ name: 'puzzles', mode: 'test' })}>
           <Target size={20} strokeWidth={1.5} /> Empezar el test{s.testCount ? ` (${s.testCount}/${TEST_LENGTH})` : ''}
         </button>
+        <button className="btn ghost" onClick={() => go({ name: 'friends' })}>
+          <Users size={18} strokeWidth={1.5} /> Ya juego en Lichess o Chess.com
+        </button>
         <button className="btn ghost" onClick={() => go({ name: 'play' })}>
           Prefiero jugar directamente
         </button>
@@ -77,15 +83,24 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   const { tier, next, progress } = tierOf(r)
   const bot = suggestedBot(est.r)
   const puzzlesToday = s.puzzles.filter((p) => isToday(p.ts)).length
-  const gamesToday = s.games.filter((g) => isToday(g.ts))
-  const lastGame = s.games[s.games.length - 1]
+  const lastGame = s.games.reduce<State['games'][number] | undefined>((a, g) => (!a || g.ts > a.ts ? g : a), undefined)
+  const botGames = s.games.filter(isBotGame)
+  const gamesToday = botGames.filter((g) => isToday(g.ts))
   const themes = themeStats(s)
   const weak = themes.slice(0, 3)
   const strong = themes.slice(-3).reverse().filter((t) => !weak.includes(t))
-  const analysed = s.games.flatMap((g) => (g.analysis?.accuracy != null ? [g.analysis.accuracy] : [])).slice(-5)
+  const analysed = [...s.games]
+    .sort((a, b) => a.ts - b.ts)
+    .flatMap((g) => (g.analysis?.accuracy != null ? [g.analysis.accuracy] : []))
+    .slice(-5)
   const avgAcc = analysed.length ? analysed.reduce((a, x) => a + x, 0) / analysed.length : null
-  const wins = s.games.filter((g) => g.result === 'win').length
-  const draws = s.games.filter((g) => g.result === 'draw').length
+  const wins = botGames.filter((g) => g.result === 'win').length
+  const draws = botGames.filter((g) => g.result === 'draw').length
+  const sources = [
+    s.testDone || s.puzzles.length >= TEST_LENGTH ? 'puzzles' : null,
+    botGames.length ? 'partidas contra el bot' : null,
+    lichessRating(s) ? 'tu Lichess' : null,
+  ].filter(Boolean)
   const solvedPct = s.puzzles.length ? s.puzzles.filter((p) => p.solved).length / s.puzzles.length : 0
 
   const tasks = [
@@ -124,6 +139,7 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
           <p className="fine">
             Elo estimado ± {Math.round(est.rd * 2)} · seguridad {confidence(est.rd)}
           </p>
+          <p className="fine">Combina {sources.join(', ').replace(/, ([^,]*)$/, ' y $1')}.</p>
         </div>
         <div className="hero-side">
           <div className="ladder" aria-hidden="true">
@@ -176,19 +192,24 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
         </div>
       </section>
 
+      <section className="grid-2">
+        <RivalCard s={s} r={est.r} go={go} />
+        <PhaseCard s={s} go={go} />
+      </section>
+
       <section className="stats">
         <div className="card stat">
           <p className="eyebrow">Táctica</p>
-          <p className="stat-big">{Math.round(s.puzzle.r)}</p>
+          <p className="stat-big">{s.puzzles.length ? Math.round(s.puzzle.r) : '—'}</p>
           <p className="muted">
             {s.puzzles.length} puzzles · {Math.round(solvedPct * 100)}% resueltos
           </p>
         </div>
         <div className="card stat">
-          <p className="eyebrow">Partidas</p>
-          <p className="stat-big">{s.games.length ? Math.round(s.game.r) : '—'}</p>
+          <p className="eyebrow">Contra el bot</p>
+          <p className="stat-big">{botGames.length ? Math.round(s.game.r) : '—'}</p>
           <p className="muted">
-            {wins} ganadas · {draws} tablas · {s.games.length - wins - draws} perdidas
+            {wins} ganadas · {draws} tablas · {botGames.length - wins - draws} perdidas
           </p>
         </div>
         <div className="card stat">
@@ -266,6 +287,97 @@ function HistoryChart({ points }: { points: { ts: number; r: number }[] }) {
           {last - first})
         </span>
       </p>
+    </div>
+  )
+}
+
+function RivalCard({ s, r, go }: { s: State; r: number; go: (v: View) => void }) {
+  const rows = s.friends
+    .map((f) => ({ f, c: f.profile ? compareWith(f.profile, s.me, r) : null }))
+    .filter((x): x is { f: State['friends'][number]; c: NonNullable<ReturnType<typeof compareWith>> } => !!x.c)
+  const above = rows.filter((x) => x.c.gap > 0).sort((a, b) => a.c.gap - b.c.gap)
+  const target = above[0]
+  return (
+    <div className="card stack">
+      <p className="eyebrow">Rival a batir</p>
+      {!s.friends.length ? (
+        <>
+          <p className="muted">Añade a tus amigos de Lichess o Chess.com y te diremos cuánto te falta para cada uno.</p>
+          <button className="btn" onClick={() => go({ name: 'friends' })}>
+            <Users size={18} strokeWidth={1.5} /> Añadir amigos
+          </button>
+        </>
+      ) : target ? (
+        <>
+          <p className="rival">
+            <strong>{target.f.name}</strong>
+            <span className="rival-gap">a {target.c.gap} puntos</span>
+          </p>
+          <div className="bar big">
+            <span style={{ width: `${Math.max(4, target.c.scoreChance * 200)}%` }} />
+          </div>
+          <p className="muted">
+            Hoy le sacarías {pct(target.c.scoreChance)} de los puntos. Al 50 % estaréis igualados.
+          </p>
+          <p className="fine">
+            {target.c.exact ? '' : '≈ '}
+            {PLATFORM_NAME[target.f.account.platform]} {target.c.friend.rating} frente a {target.c.basis} ({target.c.mine}).
+            {above.length === 2 ? ' Después viene 1 más.' : above.length > 2 ? ` Después vienen ${above.length - 1} más.` : ''}
+          </p>
+        </>
+      ) : rows.length ? (
+        <p className="muted">Ya estás por encima de todos tus amigos. Toca buscar rivales más fuertes.</p>
+      ) : (
+        <p className="muted">No hemos podido leer los ratings de tus amigos. Revísalos en Amigos.</p>
+      )}
+    </div>
+  )
+}
+
+const PHASE_TIP: Record<string, string> = {
+  apertura: 'Desarrolla caballos y alfiles, enroca pronto y no saques la dama demasiado pronto.',
+  'medio juego': 'Antes de cada jugada, mira qué amenaza el rival y qué piezas tuyas quedan sin defender.',
+  final: 'Practica los finales básicos: rey activo, peones pasados y mates con torre o dama.',
+}
+
+function PhaseCard({ s, go }: { s: State; go: (v: View) => void }) {
+  const analysed = s.games.filter((g) => g.analysis)
+  const p = phaseErrors(analysed)
+  const withMoves = PHASES.filter((ph) => p[ph].moves > 0)
+  const worst = withMoves.reduce<(typeof PHASES)[number] | null>((w, ph) => (!w || p[ph].per10 > p[w].per10 ? ph : w), null)
+  const max = Math.max(1, ...withMoves.map((ph) => p[ph].per10))
+  return (
+    <div className="card stack">
+      <p className="eyebrow">Dónde pierdes</p>
+      {!analysed.length ? (
+        <>
+          <p className="muted">Analiza alguna partida y aquí verás en qué fase se te escapan.</p>
+          <button className="btn" onClick={() => go({ name: 'games' })}>
+            <Search size={18} strokeWidth={1.5} /> Ir a partidas
+          </button>
+        </>
+      ) : (
+        <>
+          {PHASES.map((ph) => (
+            <div key={ph} className={`theme-bar ${ph === worst && p[ph].per10 > 0 ? 'is-worst' : ''}`}>
+              <span>{ph[0].toUpperCase() + ph.slice(1)}</span>
+              <div className="bar">
+                <span style={{ width: `${(p[ph].per10 / max) * 100}%` }} />
+              </div>
+              <span className="muted">{p[ph].moves ? `${p[ph].per10} / 10` : '—'}</span>
+            </div>
+          ))}
+          <p className="fine">
+            Errores y errores graves por cada 10 jugadas tuyas, en {analysed.length}{' '}
+            {analysed.length === 1 ? 'partida analizada' : 'partidas analizadas'}.
+          </p>
+          {worst && p[worst].per10 > 0 && (
+            <p className="lesson">
+              Donde más fallas es en <strong>{worst}</strong>. {PHASE_TIP[worst]}
+            </p>
+          )}
+        </>
+      )}
     </div>
   )
 }

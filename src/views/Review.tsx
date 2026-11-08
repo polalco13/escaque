@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Board } from '../components/Board'
 import { Engine } from '../lib/engine'
 import { analyseGame, phaseOf, TAG_LABEL, winPct, type Analysis, type Tag } from '../lib/analysis'
-import { update, useStore } from '../lib/store'
+import { isBotGame, update, useStore } from '../lib/store'
 
 type Props = { gameId: string; onBack: () => void }
 
@@ -133,7 +133,7 @@ export function Review({ gameId, onBack }: Props) {
         <aside className="card review-side">
           {move && (
             <div className="move-verdict">
-              <p className="eyebrow">{move.color === game.color ? 'Tu jugada' : 'Jugada del bot'}</p>
+              <p className="eyebrow">{move.color === game.color ? 'Tu jugada' : isBotGame(game) ? 'Jugada del bot' : 'Jugada del rival'}</p>
               <p className="verdict-line">
                 <strong>{move.san}</strong>
                 {move.tag ? (

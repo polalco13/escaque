@@ -967,3 +967,203 @@ strong {
     transition: none !important;
   }
 }
+
+/* Fase 2: amigos y partidas reales */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.input::placeholder {
+  color: #6c6d63;
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+}
+
+.inline-form .btn {
+  min-width: 96px;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-label {
+  font-weight: 500;
+}
+
+.error {
+  color: var(--bad);
+  font-size: 14px;
+}
+
+.chip strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-main {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.segmented.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.scoreboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.score-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.score-row.you {
+  grid-template-columns: 1fr auto;
+  background: rgba(232, 179, 75, 0.12);
+  border: 1px solid rgba(232, 179, 75, 0.35);
+}
+
+.score-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.score-name {
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.score-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.score-rating {
+  font-family: var(--display);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gap {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.gap.behind {
+  color: var(--warn);
+}
+
+.gap.ahead {
+  color: var(--good);
+}
+
+.icon-btn.subtle {
+  width: 32px;
+  height: 32px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+a.icon-btn {
+  color: var(--text);
+}
+
+.rival {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rival strong {
+  font-family: var(--display);
+  font-size: 30px;
+}
+
+.rival-gap {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+.theme-bar.is-worst > span:first-child {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .nav-item span {
+    font-size: 10px;
+  }
+
+  .score-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .score-row .icon-btn.subtle {
+    grid-column: 2;
+    justify-self: end;
+  }
+}

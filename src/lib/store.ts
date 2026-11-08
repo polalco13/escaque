@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { combine, newRating, type Rating } from './rating'
 import type { Analysis } from './analysis'
+import { mainRating, type Account, type Platform, type Profile } from './platforms'
 
 export type PuzzleAttempt = { id: string; rating: number; solved: boolean; themes: string[]; ts: number }
 
@@ -8,15 +9,26 @@ export type GameRecord = {
   id: string
   ts: number
   color: 'w' | 'b'
-  botLevel: number
-  botElo: number
   result: 'win' | 'loss' | 'draw'
   reason: string
   pgn: string
-  ratingBefore: number
-  ratingAfter: number
   analysis?: Analysis
+  /** Sin valor en las partidas contra el bot guardadas antes de la fase 2. */
+  source?: 'bot' | Platform
+  // Partidas contra el bot
+  botLevel?: number
+  botElo?: number
+  ratingBefore?: number
+  ratingAfter?: number
+  // Partidas importadas de Lichess o Chess.com
+  opponent?: string
+  opponentRating?: number
+  myRating?: number
+  speed?: string
+  url?: string
 }
+
+export type Friend = { id: string; name: string; account: Account; profile?: Profile; error?: string }
 
 export type State = {
   puzzle: Rating
@@ -26,6 +38,9 @@ export type State = {
   puzzles: PuzzleAttempt[]
   games: GameRecord[]
   history: { ts: number; r: number }[]
+  /** Tus cuentas de Lichess y Chess.com (como mucho una de cada). */
+  me: Profile[]
+  friends: Friend[]
 }
 
 export const TEST_LENGTH = 15
@@ -39,6 +54,8 @@ const initial = (): State => ({
   puzzles: [],
   games: [],
   history: [],
+  me: [],
+  friends: [],
 })
 
 function load(): State {
@@ -56,11 +73,25 @@ const subs = new Set<() => void>()
 
 export const getState = () => state
 
-/** Nivel estimado: combina puzzles y partidas, pesando más el rating más fiable. */
+export const isBotGame = (g: GameRecord) => !g.source || g.source === 'bot'
+
+/** Tu rating real de Lichess, si ya es fiable. Usa la misma escala Glicko-2 que Escaque. */
+export function lichessRating(s: State): Rating | null {
+  const p = s.me.find((x) => x.account.platform === 'lichess')
+  const r = p && mainRating(p.ratings)
+  return r && !r.provisional ? { r: r.rating, rd: r.rd, vol: 0.06 } : null
+}
+
+/**
+ * Nivel estimado: combina puzzles, partidas contra el bot y tu Lichess,
+ * pesando más el rating más fiable. Chess.com no entra: usa otra escala.
+ */
 export function estimate(s: State) {
   const parts: Rating[] = []
   if (s.testDone || s.puzzles.length >= TEST_LENGTH) parts.push(s.puzzle)
-  if (s.games.length) parts.push(s.game)
+  if (s.games.some(isBotGame)) parts.push(s.game)
+  const li = lichessRating(s)
+  if (li) parts.push(li)
   return combine(parts)
 }
 

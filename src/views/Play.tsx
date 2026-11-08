@@ -5,7 +5,7 @@ import { Board } from '../components/Board'
 import { Engine } from '../lib/engine'
 import { BOTS, suggestedBot, type Bot } from '../lib/levels'
 import { rate } from '../lib/rating'
-import { estimate, getState, update, useStore, type GameRecord } from '../lib/store'
+import { estimate, getState, isBotGame, update, useStore, type GameRecord } from '../lib/store'
 
 type Props = { onReview: (id: string) => void }
 type ColorChoice = 'w' | 'b' | 'random'
@@ -44,7 +44,7 @@ export function Play({ onReview }: Props) {
     const { color, bot } = current.current
     const s = getState()
     let rating = s.game
-    if (!s.games.length && (s.testDone || s.puzzles.length > 0)) rating = { ...rating, r: s.puzzle.r, rd: 300 }
+    if (!s.games.some(isBotGame) && (s.testDone || s.puzzles.length > 0)) rating = { ...rating, r: s.puzzle.r, rd: 300 }
     const score = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0
     const after = rate(rating, bot.elo, 80, score)
     g.setHeader('White', color === 'w' ? 'Tú' : `Bot nivel ${bot.level}`)
@@ -52,6 +52,7 @@ export function Play({ onReview }: Props) {
     const rec: GameRecord = {
       id: crypto.randomUUID(),
       ts: Date.now(),
+      source: 'bot',
       color,
       botLevel: bot.level,
       botElo: bot.elo,
@@ -190,6 +191,8 @@ export function Play({ onReview }: Props) {
     )
   }
 
+  const before = record?.ratingBefore ?? 0
+  const after = record?.ratingAfter ?? 0
   const resultText = record
     ? record.result === 'win'
       ? 'Has ganado'
@@ -226,10 +229,10 @@ export function Play({ onReview }: Props) {
             <p className="eyebrow">{record.reason}</p>
             <h2 className={`result-title ${record.result}`}>{resultText}</h2>
             <p className="muted">
-              Rating de partidas: {record.ratingBefore} → <strong>{record.ratingAfter}</strong>{' '}
-              <span className={record.ratingAfter >= record.ratingBefore ? 'up' : 'down'}>
-                ({record.ratingAfter >= record.ratingBefore ? '+' : ''}
-                {record.ratingAfter - record.ratingBefore})
+              Rating contra el bot: {before} → <strong>{after}</strong>{' '}
+              <span className={after >= before ? 'up' : 'down'}>
+                ({after >= before ? '+' : ''}
+                {after - before})
               </span>
             </p>
             <button className="btn primary" onClick={() => onReview(record.id)}>

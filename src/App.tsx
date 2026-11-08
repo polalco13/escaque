@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { History, LayoutDashboard, Puzzle, Swords } from 'lucide-react'
+import { History, LayoutDashboard, Puzzle, Swords, Users } from 'lucide-react'
 import { Dashboard } from './views/Dashboard'
 import { Play } from './views/Play'
 import { Puzzles } from './views/Puzzles'
 import { Review } from './views/Review'
 import { Games } from './views/Games'
+import { Friends } from './views/Friends'
 import { estimate, useStore } from './lib/store'
 
 export type View =
@@ -13,12 +14,14 @@ export type View =
   | { name: 'puzzles'; mode: 'test' | 'train' }
   | { name: 'review'; gameId: string }
   | { name: 'games' }
+  | { name: 'friends' }
 
 const NAV = [
   { name: 'home', label: 'Inicio', icon: LayoutDashboard },
   { name: 'play', label: 'Jugar', icon: Swords },
   { name: 'puzzles', label: 'Puzzles', icon: Puzzle },
   { name: 'games', label: 'Partidas', icon: History },
+  { name: 'friends', label: 'Amigos', icon: Users },
 ] as const
 
 export default function App() {
@@ -66,6 +69,7 @@ export default function App() {
         {view.name === 'puzzles' && <Puzzles key={view.mode} mode={view.mode} onHome={() => go({ name: 'home' })} />}
         {view.name === 'review' && <Review gameId={view.gameId} onBack={() => go({ name: 'games' })} />}
         {view.name === 'games' && <Games go={go} />}
+        {view.name === 'friends' && <Friends go={go} />}
       </main>
     </div>
   )

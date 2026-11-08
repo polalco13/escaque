@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { MATE_SCORE, type Engine } from './engine'
+import type { GameRecord } from './store'
 
 export type Tag = 'inaccuracy' | 'mistake' | 'blunder'
 
@@ -111,9 +112,29 @@ export async function analyseGame(
 }
 
 /** En qué fase de la partida ocurrió una jugada. */
-export function phaseOf(fen: string, ply: number) {
+export function phaseOf(fen: string, ply: number): 'apertura' | 'medio juego' | 'final' {
   const pieces = fen.split(' ')[0].replace(/[^nbrqNBRQ]/g, '').length
   if (pieces <= 6) return 'final'
   if (ply <= 20) return 'apertura'
   return 'medio juego'
+}
+
+export type Phase = ReturnType<typeof phaseOf>
+export const PHASES: Phase[] = ['apertura', 'medio juego', 'final']
+
+/** Errores y errores graves tuyos por cada 10 jugadas en cada fase, sumando todas las partidas analizadas. */
+export function phaseErrors(games: GameRecord[]) {
+  const out = Object.fromEntries(PHASES.map((p) => [p, { moves: 0, errors: 0, per10: 0 }])) as Record<
+    Phase,
+    { moves: number; errors: number; per10: number }
+  >
+  for (const g of games)
+    for (const m of g.analysis?.moves ?? []) {
+      if (m.color !== g.color) continue
+      const e = out[phaseOf(m.fenBefore, m.ply)]
+      e.moves++
+      if (m.tag === 'mistake' || m.tag === 'blunder') e.errors++
+    }
+  for (const e of Object.values(out)) e.per10 = e.moves ? Math.round((e.errors / e.moves) * 100) / 10 : 0
+  return out
 }
