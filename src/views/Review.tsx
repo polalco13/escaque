@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Board } from '../components/Board'
+import { ExplainButton } from '../components/ExplainButton'
 import { Engine } from '../lib/engine'
 import { analyseGame, phaseOf, TAG_LABEL, winPct, type Analysis, type Tag } from '../lib/analysis'
 import { isBotGame, update, useStore } from '../lib/store'
@@ -173,6 +174,9 @@ export function Review({ gameId, onBack }: Props) {
                   Lo mejor era <strong className="best">{move.bestSan}</strong> (flecha verde). Probabilidad de ganar después
                   de tu jugada: {Math.round(winPct((game.color === 'w' ? 1 : -1) * analysis.evals[cursor + 1]))}%.
                 </p>
+              )}
+              {move.tag && move.color === game.color && (
+                <ExplainButton key={move.ply} fenBefore={move.fenBefore} uci={move.uci} userColor={game.color} />
               )}
             </div>
           )}
