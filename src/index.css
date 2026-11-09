@@ -1871,34 +1871,3 @@ select {
     flex: 0 0 auto;
   }
 }
-
-/* Explicaciones con IA */
-.explain {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: rgba(127, 194, 138, 0.08);
-  border: 1px solid rgba(127, 194, 138, 0.3);
-  line-height: 1.55;
-}
-
-.explain-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--good);
-}
-
-.explain-rule {
-  color: var(--muted);
-}
-
-.explain-rule strong {
-  color: var(--text);
-}

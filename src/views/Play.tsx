@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { AlertTriangle, Eye, Flag, Lightbulb, Loader2, RotateCcw, Search, Swords, Undo2 } from 'lucide-react'
 import { Board } from '../components/Board'
-import { ExplainButton } from '../components/ExplainButton'
 import { RevealParent } from '../components/Reveal'
 import { uciToSan, winPct } from '../lib/analysis'
 import { Engine } from '../lib/engine'
@@ -47,7 +46,7 @@ type Hint = {
   uci?: string
   arrow?: { from: string; to: string; color: string }
 }
-type Warning = { san: string; uci: string; fenBefore: string; loss: number; bestUci: string | null; bestSan: string | null }
+type Warning = { san: string; loss: number; bestUci: string | null; bestSan: string | null }
 
 export function Play({ onReview }: Props) {
   const s = useStore()
@@ -244,7 +243,7 @@ export function Play({ onReview }: Props) {
     const uci = m.from + m.to + (m.promotion ?? '')
     const loss = uci === before.best ? 0 : Math.max(0, winPct(pov * before.cp) - winPct(pov * after.cp))
     if (loss >= WARN_LOSS) {
-      setWarning({ san: m.san, uci, fenBefore, loss, bestUci: before.best, bestSan: uciToSan(fenBefore, before.best) })
+      setWarning({ san: m.san, loss, bestUci: before.best, bestSan: uciToSan(fenBefore, before.best) })
       return
     }
     botMove(current.current.color)
@@ -521,7 +520,6 @@ export function Play({ onReview }: Props) {
                 Seguir así
               </button>
             </div>
-            <ExplainButton key={warning.fenBefore + warning.uci} fenBefore={warning.fenBefore} uci={warning.uci} userColor={color} />
           </div>
         )}
         {pendingAid && (

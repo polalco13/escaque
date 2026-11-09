@@ -2,16 +2,12 @@
 // El progreso viaja comprimido (gzip) y opaco: el Worker no lo interpreta.
 // Cada código es un secreto aleatorio; en la base de datos solo se guarda su hash SHA-256.
 
-import { handleExplain } from './explain'
-
-export interface Env {
+interface Env {
   DB: D1Database
-  /** Clave de la API de Claude (secreto de Wrangler). Sin ella, las explicaciones están desactivadas. */
-  ANTHROPIC_API_KEY?: string
 }
 
 const MAX_BYTES = 1_900_000 // D1 admite valores de hasta 2 MB
-export const CODE = /^[A-Za-z0-9_-]{22,64}$/
+const CODE = /^[A-Za-z0-9_-]{22,64}$/
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS progress (
   id TEXT PRIMARY KEY,
@@ -22,18 +18,18 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS progress (
 
 let schemaReady = false
 
-export async function ensureSchema(db: D1Database) {
+async function ensureSchema(db: D1Database) {
   if (schemaReady) return
   await db.prepare(SCHEMA).run()
   schemaReady = true
 }
 
-export async function hash(code: string) {
+async function hash(code: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code))
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 // D1 devuelve los BLOB como ArrayBuffer o como lista de bytes, según la versión.
@@ -95,7 +91,6 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
     if (url.pathname === '/api/progress') return handleProgress(req, env)
-    if (url.pathname === '/api/explain') return handleExplain(req, env)
     return json({ error: 'No encontrado' }, 404)
   },
 } satisfies ExportedHandler<Env>

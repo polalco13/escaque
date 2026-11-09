@@ -1,11 +1,5 @@
 // Envoltorio mínimo de Stockfish (WASM) en un Web Worker, hablando UCI.
-export type EngineResult = {
-  best: string | null
-  /** centipeones desde el punto de vista de las blancas */
-  cp: number
-  /** Línea principal que calcula el motor (jugadas UCI). */
-  pv: string[]
-}
+export type EngineResult = { best: string | null; /** centipeones desde el punto de vista de las blancas */ cp: number }
 
 const MATE = 10000
 
@@ -60,17 +54,15 @@ export class Engine {
       const lines = await this.waitFor('bestmove', `go ${go}`)
       const best = lines[lines.length - 1].split(' ')[1]
       let cp = 0
-      let pv: string[] = []
       for (let i = lines.length - 1; i >= 0; i--) {
         const m = lines[i].match(/ score (cp|mate) (-?\d+)/)
         if (!m) continue
         const n = Number(m[2])
         cp = m[1] === 'cp' ? n : n > 0 ? MATE - n : -MATE - n
-        pv = lines[i].match(/ pv (.+)$/)?.[1].trim().split(/\s+/) ?? []
         break
       }
       const whiteToMove = fen.split(' ')[1] === 'w'
-      return { best: best && best !== '(none)' ? best : null, cp: whiteToMove ? cp : -cp, pv }
+      return { best: best && best !== '(none)' ? best : null, cp: whiteToMove ? cp : -cp }
     })
   }
 
