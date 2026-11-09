@@ -1,4 +1,4 @@
-import { isBotGame, normalize, type EndgameResult, type GameRecord, type State } from './store'
+import { isRatedBotGame, normalize, type EndgameResult, type GameRecord, type State } from './store'
 
 /** Une dos diccionarios quedándose, en cada clave, con lo más reciente (`last`). */
 function newestByKey<T extends { last: number }>(a: Record<string, T>, b: Record<string, T>) {
@@ -41,7 +41,7 @@ const lastActivity = (s: State) =>
   Math.max(
     0,
     ...s.puzzles.map((p) => p.ts),
-    ...s.games.filter(isBotGame).map((g) => g.ts),
+    ...s.games.filter(isRatedBotGame).map((g) => g.ts),
     ...s.history.map((h) => h.ts),
   )
 

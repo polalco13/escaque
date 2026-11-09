@@ -10,6 +10,7 @@ import {
   REPERTOIRES,
   schedule,
   todayQueue,
+  chosenLines,
   userPlies,
   type Line,
 } from '../lib/openings'
@@ -53,12 +54,10 @@ export function Openings({ onBack }: { onBack: () => void }) {
   }
 
   const q = todayQueue(s.repertoire, s.cards)
-  const start = () =>
-    setSession({
-      items: [...q.review.map((id) => ({ id, learn: false })), ...q.fresh.map((id) => ({ id, learn: true }))],
-      i: 0,
-      results: [],
-    })
+  const known = chosenLines(s.repertoire).filter((id) => s.cards[id])
+  const run = (items: Item[]) => setSession({ items, i: 0, results: [] })
+  /** Una línea suelta: si es nueva se aprende; si no, se repasa. */
+  const practice = (id: string) => run([{ id, learn: !s.cards[id] }])
 
   return (
     <div className="page narrow">
@@ -69,34 +68,38 @@ export function Openings({ onBack }: { onBack: () => void }) {
         <p className="eyebrow">Aperturas</p>
         <h1>Tu repertorio</h1>
         <p className="muted">
-          Pocas líneas y bien sabidas. Cada día repasas las que tocan y aprendes como mucho tres nuevas: lo que aciertas
-          vuelve a salir cada vez más tarde; lo que fallas, pronto.
+          Repasa las que tocan y aprende todas las que quieras. Lo que aciertas vuelve a salir cada vez más tarde; lo que
+          fallas, pronto. Toca cualquier línea para practicarla cuando te apetezca.
         </p>
       </header>
 
       <section className="card stack">
         <p className="eyebrow">Hoy</p>
-        {q.review.length + q.fresh.length ? (
-          <>
-            <p className="lead-sm">
-              {q.review.length > 0 && (
-                <>
-                  <strong>{q.review.length}</strong> por repasar
-                </>
-              )}
-              {q.review.length > 0 && q.fresh.length > 0 && ' · '}
-              {q.fresh.length > 0 && (
-                <>
-                  <strong>{q.fresh.length}</strong> {q.fresh.length === 1 ? 'nueva' : 'nuevas'}
-                </>
-              )}
-            </p>
-            <button className="btn primary big" onClick={start}>
-              <BookOpen size={20} strokeWidth={1.5} /> Empezar
-            </button>
-          </>
+        {q.review.length ? (
+          <button className="btn primary big" onClick={() => run(q.review.map((id) => ({ id, learn: false })))}>
+            <RotateCcw size={20} strokeWidth={1.5} /> Repasar {q.review.length} {q.review.length === 1 ? 'línea' : 'líneas'}
+          </button>
         ) : (
-          <p className="muted">Todo al día. Vuelve mañana: el repaso funciona mejor en pequeñas dosis.</p>
+          <p className="muted">Nada pendiente de repaso.</p>
+        )}
+        {q.fresh.length > 0 && (
+          <button
+            className={`btn ${q.review.length ? '' : 'primary big'}`}
+            onClick={() => run(q.fresh.slice(0, 3).map((id) => ({ id, learn: true })))}
+          >
+            <BookOpen size={20} strokeWidth={1.5} /> Aprender {Math.min(3, q.fresh.length)} nuevas
+            <span className="muted">· quedan {q.fresh.length}</span>
+          </button>
+        )}
+        {q.fresh.length > 3 && (
+          <button className="btn ghost" onClick={() => run(q.fresh.map((id) => ({ id, learn: true })))}>
+            Aprenderlas todas de golpe ({q.fresh.length})
+          </button>
+        )}
+        {known.length > 0 && (
+          <button className="btn ghost" onClick={() => run(known.map((id) => ({ id, learn: false })))}>
+            Repasar todo lo aprendido ({known.length})
+          </button>
         )}
       </section>
 
@@ -122,11 +125,13 @@ export function Openings({ onBack }: { onBack: () => void }) {
                 const c = s.cards[l.id]
                 return (
                   <li key={l.id}>
-                    <span className={`box-dots b${c?.box ?? 0}`} aria-label={`Nivel ${c?.box ?? 0} de 7`} />
-                    <span>{l.name}</span>
-                    <span className="muted meta">
-                      {!c ? 'nueva' : c.due <= Date.now() ? 'toca hoy' : `en ${Math.ceil((c.due - Date.now()) / 86_400_000)} d`}
-                    </span>
+                    <button className="line-btn" onClick={() => practice(l.id)}>
+                      <span className={`box-dots b${c?.box ?? 0}`} aria-label={`Nivel ${c?.box ?? 0} de 7`} />
+                      <span>{l.name}</span>
+                      <span className="muted meta">
+                        {!c ? 'aprender' : c.due <= Date.now() ? 'toca hoy' : `en ${Math.ceil((c.due - Date.now()) / 86_400_000)} d`}
+                      </span>
+                    </button>
                   </li>
                 )
               })}

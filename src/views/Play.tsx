@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Chess } from 'chess.js'
-import { Flag, Loader2, RotateCcw, Search, Swords } from 'lucide-react'
+import { Chess, type Move } from 'chess.js'
+import { AlertTriangle, Eye, Flag, Lightbulb, Loader2, RotateCcw, Search, Swords, Undo2 } from 'lucide-react'
 import { Board } from '../components/Board'
 import { RevealParent } from '../components/Reveal'
+import { uciToSan, winPct } from '../lib/analysis'
 import { Engine } from '../lib/engine'
 import { BOTS, suggestedBot, type Bot } from '../lib/levels'
 import { rate } from '../lib/rating'
-import { estimate, getState, isBotGame, update, useStore, type GameRecord } from '../lib/store'
+import { estimate, getState, isRatedBotGame, update, useStore, type GameRecord } from '../lib/store'
 
 type Props = { onReview: (id: string) => void }
 type ColorChoice = 'w' | 'b' | 'random'
@@ -14,7 +15,7 @@ type ColorChoice = 'w' | 'b' | 'random'
 // La partida en curso se guarda para retomarla si sales de la pantalla o se cierra la app
 // (en el móvil pasa a menudo: un toque en otra pestaña, o iOS cierra la app en segundo plano).
 const LIVE_KEY = 'escaque:live'
-type Live = { pgn: string; color: 'w' | 'b'; botLevel: number }
+type Live = { pgn: string; color: 'w' | 'b'; botLevel: number; assisted?: boolean }
 
 function loadLive(): Live | null {
   try {
@@ -34,28 +35,51 @@ function saveLive(l: Live | null) {
   }
 }
 
+/** Caída de probabilidad de ganar a partir de la que el entrenador avisa (un «error» o peor). */
+const WARN_LOSS = 10
+
+type Hint = {
+  fen: string
+  text: string
+  from?: string
+  /** La jugada que se sugirió en el primer paso: el segundo la reutiliza para no contradecirse. */
+  uci?: string
+  arrow?: { from: string; to: string; color: string }
+}
+type Warning = { san: string; loss: number; bestUci: string | null; bestSan: string | null }
+
 export function Play({ onReview }: Props) {
   const s = useStore()
   const est = estimate(s)
   const suggestion = suggestedBot(est?.r)
   const [bot, setBot] = useState<Bot>(suggestion)
   const [colorChoice, setColorChoice] = useState<ColorChoice>('w')
+  const [assistedChoice, setAssistedChoice] = useState(false)
   const [phase, setPhase] = useState<'setup' | 'playing' | 'over'>('setup')
   const [color, setColor] = useState<'w' | 'b'>('w')
+  const [assisted, setAssisted] = useState(false)
   const [fen, setFen] = useState(new Chess().fen())
   const [lastMove, setLastMove] = useState<[string, string] | null>(null)
   const [thinking, setThinking] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [hint, setHint] = useState<Hint | null>(null)
+  const [hintBusy, setHintBusy] = useState(false)
+  const [warning, setWarning] = useState<Warning | null>(null)
+  /** Ayuda pedida en una partida puntuada: esperamos a que confirmes. */
+  const [pendingAid, setPendingAid] = useState<'hint' | 'threat' | null>(null)
   const [record, setRecord] = useState<GameRecord | null>(null)
   const game = useRef(new Chess())
   const engine = useRef<Engine | null>(null)
+  /** Stockfish a plena fuerza para las pistas y los avisos (el del bot juega limitado). */
+  const coach = useRef<Engine | null>(null)
   const token = useRef(0)
-  // Las funciones asíncronas leen el color y el bot de aquí, no de un render antiguo.
-  const current = useRef({ color, bot })
-  current.current = { color, bot }
+  // Las funciones asíncronas leen el estado de aquí, no de un render antiguo.
+  const current = useRef({ color, bot, assisted })
+  current.current = { color, bot, assisted }
 
   const persist = () => {
-    const { color, bot } = current.current
-    saveLive({ pgn: game.current.pgn(), color, botLevel: bot.level })
+    const { color, bot, assisted } = current.current
+    saveLive({ pgn: game.current.pgn(), color, botLevel: bot.level, assisted })
   }
 
   const configureEngine = (b: Bot) =>
@@ -65,6 +89,7 @@ export function Play({ onReview }: Props) {
 
   useEffect(() => {
     engine.current = new Engine()
+    coach.current = new Engine()
     // ¿Había una partida a medias? La retomamos donde estaba.
     const live = loadLive()
     const liveBot = live && BOTS.find((b) => b.level === live.botLevel)
@@ -73,26 +98,33 @@ export function Play({ onReview }: Props) {
         const g = new Chess()
         g.loadPgn(live.pgn)
         game.current = g
-        current.current = { color: live.color, bot: liveBot }
+        current.current = { color: live.color, bot: liveBot, assisted: !!live.assisted }
         const last = g.history({ verbose: true }).at(-1)
         /* eslint-disable react-hooks/set-state-in-effect -- restaurar el estado guardado al montar */
         setBot(liveBot)
         setColor(live.color)
+        setAssisted(!!live.assisted)
         setFen(g.fen())
         setLastMove(last ? [last.from, last.to] : null)
         setPhase('playing')
         /* eslint-enable react-hooks/set-state-in-effect */
         const t = token.current
         configureEngine(liveBot).then(() => {
-          if (t === token.current && g.turn() !== live.color) botMove(live.color)
+          if (t !== token.current || g.turn() === live.color) return
+          // Con ayudas, tu última jugada quizá no se llegó a revisar (o tenías el aviso abierto).
+          const last = g.history({ verbose: true }).at(-1)
+          if (live.assisted && last && last.color === live.color) reviewMove(last.before, last)
+          else botMove(live.color)
         })
       } catch {
         saveLive(null)
       }
     }
+    const tok = token
     return () => {
-      token.current++
+      tok.current++
       engine.current?.terminate()
+      coach.current?.terminate()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -100,30 +132,37 @@ export function Play({ onReview }: Props) {
   const finish = (result: GameRecord['result'], reason: string) => {
     token.current++
     setThinking(false)
+    setChecking(false)
+    setWarning(null)
+    setHint(null)
+    setHintBusy(false)
+    setPendingAid(null)
     saveLive(null)
     const g = game.current
-    const { color, bot } = current.current
+    const { color, bot, assisted } = current.current
     const s = getState()
     let rating = s.game
-    if (!s.games.some(isBotGame) && (s.testDone || s.puzzles.length > 0)) rating = { ...rating, r: s.puzzle.r, rd: 300 }
+    if (!s.games.some(isRatedBotGame) && (s.testDone || s.puzzles.length > 0)) rating = { ...rating, r: s.puzzle.r, rd: 300 }
     const score = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0
-    const after = rate(rating, bot.elo, 80, score)
+    // Con ayudas no cuenta: el rating no se toca.
+    const after = assisted ? rating : rate(rating, bot.elo, 80, score)
     g.setHeader('White', color === 'w' ? 'Tú' : `Bot nivel ${bot.level}`)
     g.setHeader('Black', color === 'b' ? 'Tú' : `Bot nivel ${bot.level}`)
     const rec: GameRecord = {
       id: crypto.randomUUID(),
       ts: Date.now(),
       source: 'bot',
+      assisted: assisted || undefined,
       color,
       botLevel: bot.level,
       botElo: bot.elo,
       result,
       reason,
       pgn: g.pgn(),
-      ratingBefore: Math.round(rating.r),
-      ratingAfter: Math.round(after.r),
+      ratingBefore: assisted ? undefined : Math.round(rating.r),
+      ratingAfter: assisted ? undefined : Math.round(after.r),
     }
-    update((st) => ({ ...st, game: after, games: [...st.games, rec] }))
+    update((st) => ({ ...st, ...(assisted ? {} : { game: after }), games: [...st.games, rec] }))
     setRecord(rec)
     setPhase('over')
   }
@@ -174,12 +213,16 @@ export function Play({ onReview }: Props) {
     const t = ++token.current
     game.current = new Chess()
     setColor(c)
-    current.current.color = c
+    setAssisted(assistedChoice)
     setFen(game.current.fen())
     setLastMove(null)
     setRecord(null)
+    setHint(null)
+    setHintBusy(false)
+    setPendingAid(null)
+    setWarning(null)
     setPhase('playing')
-    current.current = { color: c, bot }
+    current.current = { color: c, bot, assisted: assistedChoice }
     persist()
     await configureEngine(bot)
     // Si mientras se configuraba el motor te has rendido o has empezado otra, no movemos.
@@ -187,21 +230,165 @@ export function Play({ onReview }: Props) {
     if (c === 'b') botMove(c)
   }
 
+  /** Con ayudas: antes de que responda el bot, el entrenador mira si tu jugada ha sido un error. */
+  const reviewMove = async (fenBefore: string, m: Move) => {
+    const t = token.current
+    setChecking(true)
+    const c = coach.current!
+    const before = await c.search(fenBefore, 'depth 12')
+    const after = await c.search(game.current.fen(), 'depth 12')
+    if (t !== token.current) return
+    setChecking(false)
+    const pov = m.color === 'w' ? 1 : -1
+    const uci = m.from + m.to + (m.promotion ?? '')
+    const loss = uci === before.best ? 0 : Math.max(0, winPct(pov * before.cp) - winPct(pov * after.cp))
+    if (loss >= WARN_LOSS) {
+      setWarning({ san: m.san, loss, bestUci: before.best, bestSan: uciToSan(fenBefore, before.best) })
+      return
+    }
+    botMove(current.current.color)
+  }
+
   const onMove = (from: string, to: string) => {
     const g = game.current
-    if (thinking || g.turn() !== color) return false
+    if (thinking || checking || warning || g.turn() !== color) return false
+    const fenBefore = g.fen()
+    let m: Move
     try {
-      const m = g.move({ from, to, promotion: 'q' })
-      setFen(g.fen())
-      setLastMove([m.from, m.to])
+      m = g.move({ from, to, promotion: 'q' })
     } catch {
       return false
     }
+    setFen(g.fen())
+    setLastMove([m.from, m.to])
+    setHint(null)
+    setPendingAid(null)
     if (!checkEnd(color)) {
       persist()
-      botMove(color)
+      if (assisted) reviewMove(fenBefore, m)
+      else botMove(color)
     }
     return true
+  }
+
+  /** En una partida puntuada, la primera ayuda pide confirmación (deja de contar para el Elo). */
+  const allowAids = (kind: 'hint' | 'threat') => {
+    if (current.current.assisted) return true
+    setPendingAid(kind)
+    return false
+  }
+
+  const confirmAids = () => {
+    const kind = pendingAid
+    current.current.assisted = true
+    setAssisted(true)
+    setPendingAid(null)
+    persist()
+    if (kind === 'hint') askHint()
+    else if (kind === 'threat') askThreat()
+  }
+
+  /** Pista en dos pasos: primero qué pieza mover; si la vuelves a pedir, la jugada entera. */
+  const askHint = async () => {
+    if (!allowAids('hint')) return
+    const f = game.current.fen()
+    // Segundo paso: la misma jugada del primero, sin volver a calcular (podría elegir otra pieza).
+    if (hint?.fen === f && hint.uci && !hint.arrow) {
+      const u = hint.uci
+      setHint({
+        fen: f,
+        text: `La mejor jugada es ${uciToSan(f, u)}.`,
+        uci: u,
+        arrow: { from: u.slice(0, 2), to: u.slice(2, 4), color: 'rgba(127,194,138,.9)' },
+      })
+      return
+    }
+    const t = token.current
+    setHintBusy(true)
+    const { best } = await coach.current!.search(f, 'depth 14')
+    if (t !== token.current) return
+    setHintBusy(false)
+    if (!best || game.current.fen() !== f) return
+    setHint({ fen: f, text: 'Mueve la pieza marcada. Si no ves dónde, pide otra pista.', from: best.slice(0, 2), uci: best })
+  }
+
+  /** ¿Qué haría el rival si le tocara mover ahora? Solo es «amenaza» si te haría mucho daño. */
+  const askThreat = async () => {
+    if (!allowAids('threat')) return
+    const g = game.current
+    const f = g.fen()
+    if (g.inCheck()) {
+      setHint({ fen: f, text: 'Estás en jaque: lo primero es salir del jaque.' })
+      return
+    }
+    const parts = f.split(' ')
+    parts[1] = parts[1] === 'w' ? 'b' : 'w'
+    parts[3] = '-'
+    const flipped = parts.join(' ')
+    try {
+      new Chess(flipped)
+    } catch {
+      setHint({ fen: f, text: 'No se puede calcular la amenaza en esta posición.' })
+      return
+    }
+    const t = token.current
+    setHintBusy(true)
+    const now = await coach.current!.search(f, 'depth 12')
+    const free = await coach.current!.search(flipped, 'depth 12')
+    // Si mientras tanto te has rendido o ha empezado otra partida, esta respuesta ya no vale.
+    if (t !== token.current) return
+    setHintBusy(false)
+    if (game.current.fen() !== f || !free.best) {
+      if (!free.best) setHint({ fen: f, text: 'El rival no tiene ninguna amenaza clara.' })
+      return
+    }
+    const pov = current.current.color === 'w' ? 1 : -1
+    // Cuánto bajaría tu probabilidad de ganar si el rival pudiera mover dos veces seguidas.
+    const drop = winPct(pov * now.cp) - winPct(pov * free.cp)
+    const san = uciToSan(flipped, free.best) ?? ''
+    let what = ''
+    try {
+      const m = new Chess(flipped).move({ from: free.best.slice(0, 2), to: free.best.slice(2, 4), promotion: free.best[4] })
+      what = m.san.includes('#') ? ' (¡mate!)' : m.captured ? ' (te come una pieza)' : m.san.includes('+') ? ' (jaque)' : ''
+    } catch {
+      /* jugada no válida en la posición girada: sin detalle */
+    }
+    setHint(
+      drop >= 12
+        ? {
+            fen: f,
+            text: `¡Ojo! El rival amenaza ${san}${what}. Busca una jugada que lo impida.`,
+            arrow: { from: free.best.slice(0, 2), to: free.best.slice(2, 4), color: 'rgba(228,107,93,.85)' },
+          }
+        : {
+            fen: f,
+            text: `No hay amenazas serias. Si pudiera mover, el rival jugaría ${san}${what}, pero no te hace daño. Juega tu plan.`,
+            arrow: { from: free.best.slice(0, 2), to: free.best.slice(2, 4), color: 'rgba(160,160,150,.6)' },
+          },
+    )
+  }
+
+  const undoMistake = () => {
+    const g = game.current
+    g.undo()
+    const last = g.history({ verbose: true }).at(-1)
+    setFen(g.fen())
+    setLastMove(last ? [last.from, last.to] : null)
+    const w = warning
+    setWarning(null)
+    persist()
+    if (w?.bestUci)
+      setHint({
+        fen: g.fen(),
+        text: 'Jugada deshecha. La pieza marcada tiene la mejor jugada: piensa por qué antes de moverla (o pide otra pista).',
+        from: w.bestUci.slice(0, 2),
+        uci: w.bestUci,
+      })
+  }
+
+  const keepMistake = () => {
+    setWarning(null)
+    botMove(current.current.color)
   }
 
   const moves = game.current.history()
@@ -245,6 +432,19 @@ export function Play({ onReview }: Props) {
             </button>
           ))}
         </div>
+        <div className="segmented two" role="radiogroup" aria-label="Tipo de partida">
+          <button role="radio" aria-checked={!assistedChoice} onClick={() => setAssistedChoice(false)}>
+            Cuenta para el Elo
+          </button>
+          <button role="radio" aria-checked={assistedChoice} onClick={() => setAssistedChoice(true)}>
+            Con ayudas
+          </button>
+        </div>
+        <p className="fine">
+          {assistedChoice
+            ? 'Con ayudas tienes pistas, ves qué amenaza el rival y te avisamos si cometes un error, con opción a deshacer. No cuenta para tu Elo.'
+            : 'Cuenta para tu Elo. Si en mitad de la partida pides una pista, deja de contar.'}
+        </p>
         <button className="btn primary big" onClick={start}>
           <Swords size={20} strokeWidth={1.5} /> Empezar partida
         </button>
@@ -262,6 +462,8 @@ export function Play({ onReview }: Props) {
         ? 'Has perdido'
         : 'Tablas'
     : ''
+  const myTurn = phase === 'playing' && !thinking && !checking && !warning && game.current.turn() === color
+  const activeHint = hint && hint.fen === fen ? hint : null
 
   return (
     <div className="play">
@@ -273,19 +475,76 @@ export function Play({ onReview }: Props) {
               <Loader2 size={16} strokeWidth={1.5} className="spin" /> pensando
             </span>
           )}
+          {checking && (
+            <span className="thinking">
+              <Loader2 size={16} strokeWidth={1.5} className="spin" /> revisando tu jugada
+            </span>
+          )}
         </div>
         <Board
           fen={fen}
           orientation={color === 'w' ? 'white' : 'black'}
           onMove={onMove}
-          interactive={phase === 'playing' && !thinking}
+          interactive={phase === 'playing' && !thinking && !checking && !warning}
           lastMove={lastMove}
+          highlights={activeHint?.from ? [activeHint.from] : []}
+          arrows={
+            warning?.bestUci
+              ? [{ startSquare: warning.bestUci.slice(0, 2), endSquare: warning.bestUci.slice(2, 4), color: 'rgba(127,194,138,.9)' }]
+              : activeHint?.arrow
+                ? [{ startSquare: activeHint.arrow.from, endSquare: activeHint.arrow.to, color: activeHint.arrow.color }]
+                : []
+          }
         />
         <div className="player-tag">
           <span className="dot" data-color={color} /> Tú
-          {phase === 'playing' && !thinking && game.current.turn() === color && <span className="your-turn">te toca</span>}
+          {assisted && phase === 'playing' && <span className="chip aid-chip">con ayudas</span>}
+          {myTurn && <span className="your-turn">te toca</span>}
         </div>
         {phase === 'playing' && <MoveStrip moves={moves} empty={color === 'w' ? 'Empiezas tú.' : 'Empieza el bot.'} />}
+        {warning && (
+          <div className="coach-warning card">
+            <RevealParent />
+            <p className="coach-title">
+              <AlertTriangle size={20} strokeWidth={1.5} /> Cuidado con {warning.san}
+            </p>
+            <p className="muted">
+              Esa jugada te quita un {Math.round(warning.loss)}% de probabilidad de ganar.
+              {warning.bestSan ? ` Lo mejor era ${warning.bestSan} (flecha verde).` : ''}
+            </p>
+            <div className="row">
+              <button className="btn primary" onClick={undoMistake}>
+                <Undo2 size={18} strokeWidth={1.5} /> Deshacer
+              </button>
+              <button className="btn" onClick={keepMistake}>
+                Seguir así
+              </button>
+            </div>
+          </div>
+        )}
+        {pendingAid && (
+          <div className="coach-warning card">
+            <RevealParent />
+            <p className="muted">
+              Si pides ayuda, esta partida <strong>dejará de contar para tu Elo</strong>. Seguirá guardándose y podrás
+              analizarla.
+            </p>
+            <div className="row">
+              <button className="btn primary" onClick={confirmAids}>
+                <Lightbulb size={18} strokeWidth={1.5} /> Pedir ayuda
+              </button>
+              <button className="btn" onClick={() => setPendingAid(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+        {activeHint && !warning && (
+          <p className="lesson coach-hint">
+            <RevealParent />
+            {activeHint.text}
+          </p>
+        )}
       </div>
       <aside className={`play-side card ${phase === 'playing' ? 'is-playing' : ''}`}>
         {phase === 'over' && record ? (
@@ -293,13 +552,17 @@ export function Play({ onReview }: Props) {
             <RevealParent />
             <p className="eyebrow">{record.reason}</p>
             <h2 className={`result-title ${record.result}`}>{resultText}</h2>
-            <p className="muted">
-              Rating contra el bot: {before} → <strong>{after}</strong>{' '}
-              <span className={after >= before ? 'up' : 'down'}>
-                ({after >= before ? '+' : ''}
-                {after - before})
-              </span>
-            </p>
+            {record.assisted ? (
+              <p className="muted">Partida con ayudas: no cuenta para tu Elo.</p>
+            ) : (
+              <p className="muted">
+                Rating contra el bot: {before} → <strong>{after}</strong>{' '}
+                <span className={after >= before ? 'up' : 'down'}>
+                  ({after >= before ? '+' : ''}
+                  {after - before})
+                </span>
+              </p>
+            )}
             <button className="btn primary" onClick={() => onReview(record.id)}>
               <Search size={18} strokeWidth={1.5} /> Analizar la partida
             </button>
@@ -320,9 +583,19 @@ export function Play({ onReview }: Props) {
               ))}
               {!pairs.length && <li className="muted">{color === 'w' ? 'Empiezas tú.' : 'Empieza el bot.'}</li>}
             </ol>
-            <button className="btn ghost" onClick={() => finish('loss', 'Abandono')}>
-              <Flag size={18} strokeWidth={1.5} /> Rendirse
-            </button>
+            <div className="aid-row">
+              <button className="btn" onClick={askHint} disabled={!myTurn || hintBusy}>
+                {hintBusy ? <Loader2 size={18} strokeWidth={1.5} className="spin" /> : <Lightbulb size={18} strokeWidth={1.5} />}{' '}
+                Pista
+              </button>
+              <button className="btn" onClick={askThreat} disabled={!myTurn || hintBusy}>
+                <Eye size={18} strokeWidth={1.5} /> ¿Qué amenaza?
+              </button>
+              <button className="btn ghost" onClick={() => finish('loss', 'Abandono')}>
+                <Flag size={18} strokeWidth={1.5} /> Rendirse
+              </button>
+            </div>
+            {!assisted && <p className="fine desktop-only">Pedir una pista hace que la partida deje de contar para el Elo.</p>}
           </>
         )}
       </aside>

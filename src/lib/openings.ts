@@ -185,10 +185,12 @@ export const userPlies = (n: number, color: 'w' | 'b') =>
 export type Card = { box: number; due: number; reviews: number; lapses: number; last: number; added?: number }
 
 const DAY = 24 * 60 * 60 * 1000
-export const NEW_PER_DAY = 3
 const MAX_BOX = 7
 
 export function schedule(card: Card | undefined, ok: boolean, now: number): Card {
+  // Practicar por tu cuenta una línea que aún no toca no la adelanta: solo cuenta el repaso.
+  // Si la fallas, sí vuelve al principio (no la sabías tan bien).
+  if (card && ok && card.due > now) return { ...card, reviews: card.reviews + 1, last: now }
   const prev = card ?? { box: 0, due: now, reviews: 0, lapses: 0, last: now }
   const box = ok ? Math.min(MAX_BOX, prev.box + 1) : 0
   return {
@@ -202,10 +204,10 @@ export function schedule(card: Card | undefined, ok: boolean, now: number): Card
   }
 }
 
-/** Lo que toca hoy: las líneas pendientes y, como mucho, unas pocas nuevas. */
-export function dueQueue(lineIds: string[], cards: Record<string, Card>, now: number, learnedToday: number) {
+/** Lo que toca hoy: las líneas pendientes de repaso y todas las que aún no has aprendido (sin límite). */
+export function dueQueue(lineIds: string[], cards: Record<string, Card>, now: number) {
   const review = lineIds.filter((id) => cards[id] && cards[id].due <= now).sort((a, b) => cards[a].due - cards[b].due)
-  const fresh = lineIds.filter((id) => !cards[id]).slice(0, Math.max(0, NEW_PER_DAY - learnedToday))
+  const fresh = lineIds.filter((id) => !cards[id])
   return { review, fresh }
 }
 
@@ -216,7 +218,5 @@ export const chosenLines = (repertoire: string[]) =>
   REPERTOIRES.filter((r) => repertoire.includes(r.id)).flatMap((r) => r.lines.map((l) => l.id))
 
 /** Lo que toca hoy según el estado guardado. */
-export function todayQueue(repertoire: string[], cards: Record<string, Card>, now = Date.now()) {
-  const learnedToday = Object.values(cards).filter((c) => c.added && isToday(c.added)).length
-  return dueQueue(chosenLines(repertoire), cards, now, learnedToday)
-}
+export const todayQueue = (repertoire: string[], cards: Record<string, Card>, now = Date.now()) =>
+  dueQueue(chosenLines(repertoire), cards, now)

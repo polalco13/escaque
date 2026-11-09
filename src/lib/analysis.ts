@@ -45,7 +45,7 @@ export function classify(loss: number): Tag | undefined {
   return undefined
 }
 
-function uciToSan(fen: string, uci: string | null) {
+export function uciToSan(fen: string, uci: string | null) {
   if (!uci) return null
   try {
     return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san

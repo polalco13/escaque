@@ -16,7 +16,7 @@ function title(g: GameRecord) {
 }
 
 function where(g: GameRecord) {
-  if (isBotGame(g)) return 'Escaque'
+  if (isBotGame(g)) return g.assisted ? 'Escaque · con ayudas' : 'Escaque'
   const speed = g.speed && g.speed in SPEED_NAME ? SPEED_NAME[g.speed as Speed] : g.speed
   return `${PLATFORM_NAME[g.source as 'lichess' | 'chesscom']}${speed ? ` · ${speed}` : ''}`
 }

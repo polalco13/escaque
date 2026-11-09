@@ -17,6 +17,8 @@ export type GameRecord = {
   /** Sin valor en las partidas contra el bot guardadas antes de la fase 2. */
   source?: 'bot' | Platform
   // Partidas contra el bot
+  /** Con pistas o avisos del entrenador: no cuenta para el Elo. */
+  assisted?: boolean
   botLevel?: number
   botElo?: number
   ratingBefore?: number
@@ -95,6 +97,8 @@ const subs = new Set<() => void>()
 export const getState = () => state
 
 export const isBotGame = (g: GameRecord) => !g.source || g.source === 'bot'
+/** Partida contra el bot que cuenta para el Elo (sin ayudas). */
+export const isRatedBotGame = (g: GameRecord) => isBotGame(g) && !g.assisted
 
 /** Tu rating real de Lichess, si ya es fiable. Usa la misma escala Glicko-2 que Escaque. */
 export function lichessRating(s: State): Rating | null {
@@ -110,7 +114,7 @@ export function lichessRating(s: State): Rating | null {
 export function estimate(s: State) {
   const parts: Rating[] = []
   if (s.testDone || s.puzzles.length >= TEST_LENGTH) parts.push(s.puzzle)
-  if (s.games.some(isBotGame)) parts.push(s.game)
+  if (s.games.some(isRatedBotGame)) parts.push(s.game)
   const li = lichessRating(s)
   if (li) parts.push(li)
   return combine(parts)

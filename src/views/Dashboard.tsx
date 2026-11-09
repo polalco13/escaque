@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BookOpen, CheckCircle2, Circle, Puzzle, Search, Swords, Target, Users } from 'lucide-react'
 import { confidence, suggestedBot, tierOf, TIERS } from '../lib/levels'
-import { estimate, isBotGame, isToday, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
+import { estimate, isBotGame, isRatedBotGame, isToday, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
 import { PHASES, phaseErrors } from '../lib/analysis'
 import { todayQueue } from '../lib/openings'
 import { compareWith, PLATFORM_NAME } from '../lib/platforms'
@@ -91,12 +91,15 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   const bot = suggestedBot(est.r)
   const puzzlesToday = s.puzzles.filter((p) => isToday(p.ts)).length
   const lastGame = s.games.reduce<State['games'][number] | undefined>((a, g) => (!a || g.ts > a.ts ? g : a), undefined)
-  const botGames = s.games.filter(isBotGame)
-  const gamesToday = botGames.filter((g) => isToday(g.ts))
+  const botGames = s.games.filter(isRatedBotGame)
+  const anyBotGame = s.games.filter(isBotGame)
+  const gamesToday = anyBotGame.filter((g) => isToday(g.ts))
   const themes = themeStats(s)
   const weak = themes.slice(0, 3)
   const strong = themes.slice(-3).reverse().filter((t) => !weak.includes(t))
+  // Las partidas con ayudas no cuentan: sus errores se deshicieron con el entrenador.
   const analysed = [...s.games]
+    .filter((g) => !g.assisted)
     .sort((a, b) => a.ts - b.ts)
     .flatMap((g) => (g.analysis?.accuracy != null ? [g.analysis.accuracy] : []))
     .slice(-5)
@@ -111,7 +114,7 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   const solvedPct = s.puzzles.length ? s.puzzles.filter((p) => p.solved).length / s.puzzles.length : 0
 
   const oq = todayQueue(s.repertoire, s.cards)
-  const openingsDue = oq.review.length + oq.fresh.length
+  const openingsDue = oq.review.length
   const tasks = [
     {
       done: puzzlesToday >= DAILY_PUZZLES,
@@ -130,7 +133,7 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
     {
       done: s.repertoire.length > 0 && openingsDue === 0,
       label: s.repertoire.length ? 'Repasar tus aperturas' : 'Elegir tu repertorio de aperturas',
-      meta: s.repertoire.length ? (openingsDue ? `${openingsDue} para hoy` : 'al día') : '',
+      meta: s.repertoire.length ? (openingsDue ? `${openingsDue} por repasar` : oq.fresh.length ? `${oq.fresh.length} nuevas` : 'al día') : '',
       icon: BookOpen,
       action: () => go({ name: 'openings' }),
     },
@@ -359,7 +362,7 @@ const PHASE_TIP: Record<string, string> = {
 }
 
 function PhaseCard({ s, go }: { s: State; go: (v: View) => void }) {
-  const analysed = s.games.filter((g) => g.analysis)
+  const analysed = s.games.filter((g) => g.analysis && !g.assisted)
   const p = phaseErrors(analysed)
   const withMoves = PHASES.filter((ph) => p[ph].moves > 0)
   const worst = withMoves.reduce<(typeof PHASES)[number] | null>((w, ph) => (!w || p[ph].per10 > p[w].per10 ? ph : w), null)

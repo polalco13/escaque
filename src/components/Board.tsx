@@ -10,6 +10,8 @@ type Props = {
   interactive?: boolean
   lastMove?: [string, string] | null
   arrows?: Arrow[]
+  /** Casillas a resaltar (p. ej. la pieza que sugiere una pista). */
+  highlights?: string[]
 }
 
 /** Píxeles que puede moverse el dedo y que siga contando como toque (y no como arrastre). */
@@ -17,7 +19,7 @@ const TAP_SLOP = 8
 const LAST = 'rgba(232, 179, 75, 0.38)'
 const SELECTED = 'rgba(232, 179, 75, 0.62)'
 
-export function Board({ fen, orientation, onMove, interactive = false, lastMove, arrows = [] }: Props) {
+export function Board({ fen, orientation, onMove, interactive = false, lastMove, arrows = [], highlights = [] }: Props) {
   // La selección va ligada a la posición: si cambia el FEN, desaparece sola.
   const [selection, setSelection] = useState<{ fen: string; square: string } | null>(null)
   const selected = selection?.fen === fen ? selection.square : null
@@ -40,6 +42,7 @@ export function Board({ fen, orientation, onMove, interactive = false, lastMove,
       }),
     )
   }
+  for (const h of highlights) squareStyles[h] = { boxShadow: 'inset 0 0 0 4px rgba(127,194,138,.95)', backgroundColor: 'rgba(127,194,138,.35)' }
   if (selected) squareStyles[selected] = { backgroundColor: SELECTED }
   for (const t of targets) {
     squareStyles[t] = chess.get(t as Square)

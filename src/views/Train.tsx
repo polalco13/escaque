@@ -8,7 +8,6 @@ export function Train({ go }: { go: (v: View) => void }) {
   const s = useStore()
   const puzzlesToday = s.puzzles.filter((p) => isToday(p.ts)).length
   const q = todayQueue(s.repertoire, s.cards)
-  const pending = q.review.length + q.fresh.length
   const solved = ENDGAMES.filter((e) => s.endgames[e.id]?.solved).length
 
   const items = [
@@ -22,8 +21,14 @@ export function Train({ go }: { go: (v: View) => void }) {
     {
       icon: BookOpen,
       title: 'Aperturas',
-      text: 'Tu repertorio con repaso espaciado: unos minutos al día y no volverás a perderte en las primeras jugadas.',
-      meta: !s.repertoire.length ? 'Elige repertorio' : pending ? `${pending} para hoy` : 'Al día',
+      text: 'Tu repertorio con repaso espaciado. Aprende todas las líneas que quieras y no volverás a perderte en las primeras jugadas.',
+      meta: !s.repertoire.length
+        ? 'Elige repertorio'
+        : q.review.length
+          ? `${q.review.length} por repasar`
+          : q.fresh.length
+            ? `${q.fresh.length} por aprender`
+            : 'Al día',
       go: () => go({ name: 'openings' }),
     },
     {
