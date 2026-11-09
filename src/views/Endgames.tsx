@@ -6,6 +6,7 @@ import { RevealParent } from '../components/Reveal'
 import { Engine } from '../lib/engine'
 import { ENDGAMES, GOAL_TEXT, type Endgame } from '../lib/endgames'
 import { update, useStore } from '../lib/store'
+import { addXp, XP } from '../lib/xp'
 
 export function Endgames({ onBack }: { onBack: () => void }) {
   const s = useStore()
@@ -80,6 +81,7 @@ function EndgameDrill({ eg, onExit }: { eg: Endgame; onExit: () => void }) {
     token.current++
     setThinking(false)
     setOutcome(o)
+    addXp(o.ok ? XP.endgameSolved : XP.endgameTried)
     update((st) => {
       const prev = st.endgames[eg.id]
       return {

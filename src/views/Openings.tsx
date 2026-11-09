@@ -15,6 +15,8 @@ import {
   type Line,
 } from '../lib/openings'
 import { update, useStore } from '../lib/store'
+import { fig } from '../lib/notation'
+import { addXp, XP } from '../lib/xp'
 
 type Item = { id: string; learn: boolean }
 
@@ -44,7 +46,9 @@ export function Openings({ onBack }: { onBack: () => void }) {
           if (item.learn) {
             // Recién aprendida: vuelve a salir al final, ya sin pistas.
             items = [...items, { id: item.id, learn: false }]
+            addXp(XP.openingLearned)
           } else {
+            addXp(ok ? XP.openingPerfect : XP.openingFailed)
             update((st) => ({ ...st, cards: { ...st.cards, [item.id]: schedule(st.cards[item.id], ok, Date.now()) } }))
           }
           setSession({ items, i: session.i + 1, results: item.learn ? session.results : [...session.results, ok] })
@@ -178,7 +182,7 @@ function Chooser({ initial, onDone }: { initial: string[]; onDone: () => void })
               {r.name}
               {r.id === 'londres' ? ' · recomendado' : ''}
             </strong>
-            <span className="muted">{r.summary}</span>
+            <span className="muted">{fig(r.summary)}</span>
           </button>
         ))}
       </section>
@@ -189,7 +193,7 @@ function Chooser({ initial, onDone }: { initial: string[]; onDone: () => void })
             <strong>
               {r.name} <span className="muted">· contra 1.{r.against}</span>
             </strong>
-            <span className="muted">{r.summary}</span>
+            <span className="muted">{fig(r.summary)}</span>
           </div>
         ))}
       </section>
@@ -291,7 +295,7 @@ function LineDrill({
           {line.moves.slice(0, ply).map((m, i) => (
             <li key={i} className={mine.has(i) ? 'mine' : ''}>
               {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
-              {m}
+              {fig(m)}
             </li>
           ))}
         </ol>
@@ -313,7 +317,7 @@ function LineDrill({
                 </>
               )}
             </h2>
-            <p className="lesson">{line.idea}</p>
+            <p className="lesson">{fig(line.idea)}</p>
             <p className="fine">
               {learn
                 ? 'Ahora saldrá otra vez sin pistas para fijarla.'
@@ -332,10 +336,10 @@ function LineDrill({
             {wrong && (
               <p className="error">
                 <RevealParent />
-                No es esa. Aquí se juega <strong>{wrong}</strong>: juégala para seguir.
+                No es esa. Aquí se juega <strong>{fig(wrong)}</strong>: juégala para seguir.
               </p>
             )}
-            {learn && <p className="lesson">{line.idea}</p>}
+            {learn && <p className="lesson">{fig(line.idea)}</p>}
           </>
         )}
         <button className="btn ghost" onClick={onExit}>

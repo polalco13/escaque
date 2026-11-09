@@ -1,5 +1,22 @@
 // Envoltorio mínimo de Stockfish (WASM) en un Web Worker, hablando UCI.
-export type EngineResult = { best: string | null; /** centipeones desde el punto de vista de las blancas */ cp: number }
+export type EngineResult = {
+  best: string | null
+  /** centipeones desde el punto de vista de las blancas */
+  cp: number
+  /** Línea principal que calcula el motor (jugadas UCI). */
+  pv: string[]
+  /** true si la búsqueda se saltó porque ya nadie la esperaba. */
+  skipped?: boolean
+}
+
+export class EngineError extends Error {}
+
+type SearchOptions = {
+  /** Se comprueba justo antes de empezar: si devuelve true, la búsqueda no se hace. */
+  skip?: () => boolean
+  /** Tiempo máximo desde que empieza la búsqueda (no desde que se pidió). */
+  timeoutMs?: number
+}
 
 const MATE = 10000
 
@@ -7,6 +24,9 @@ export class Engine {
   private worker: Worker
   private handlers = new Set<(line: string) => void>()
   private chain: Promise<unknown>
+  private dead = false
+  /** Esperas en curso: al cerrar el motor con `fail`, se les avisa. */
+  private failers = new Set<(e: Error) => void>()
 
   constructor() {
     this.worker = new Worker(`${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`)
@@ -17,24 +37,39 @@ export class Engine {
     this.chain = this.waitFor('uciok', 'uci').then(() => this.waitFor('readyok', 'isready'))
   }
 
-  private waitFor(token: string, command: string): Promise<string[]> {
-    return new Promise((resolve) => {
+  private waitFor(token: string, command: string, timeoutMs?: number): Promise<string[]> {
+    return new Promise((resolve, reject) => {
       const lines: string[] = []
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const done = () => {
+        clearTimeout(timer)
+        this.handlers.delete(h)
+        this.failers.delete(fail)
+      }
+      const fail = (e: Error) => {
+        done()
+        reject(e)
+      }
       const h = (line: string) => {
         lines.push(line)
         if (line.startsWith(token)) {
-          this.handlers.delete(h)
+          done()
           resolve(lines)
         }
       }
+      if (timeoutMs) timer = setTimeout(() => fail(new EngineError('timeout')), timeoutMs)
       this.handlers.add(h)
+      this.failers.add(fail)
       this.worker.postMessage(command)
     })
   }
 
   /** Encadena las órdenes para que nunca se mezclen dos búsquedas. */
   private run<T>(fn: () => Promise<T>): Promise<T> {
-    const p = this.chain.then(fn)
+    const p = this.chain.then(() => {
+      if (this.dead) throw new EngineError('terminated')
+      return fn()
+    })
     this.chain = p.catch(() => undefined)
     return p
   }
@@ -48,27 +83,37 @@ export class Engine {
   }
 
   /** go: por ejemplo "depth 12" o "movetime 500". */
-  search(fen: string, go: string): Promise<EngineResult> {
+  search(fen: string, go: string, opts: SearchOptions = {}): Promise<EngineResult> {
     return this.run(async () => {
+      if (opts.skip?.()) return { best: null, cp: 0, pv: [], skipped: true }
       this.worker.postMessage(`position fen ${fen}`)
-      const lines = await this.waitFor('bestmove', `go ${go}`)
+      const lines = await this.waitFor('bestmove', `go ${go}`, opts.timeoutMs)
       const best = lines[lines.length - 1].split(' ')[1]
       let cp = 0
+      let pv: string[] = []
       for (let i = lines.length - 1; i >= 0; i--) {
         const m = lines[i].match(/ score (cp|mate) (-?\d+)/)
         if (!m) continue
         const n = Number(m[2])
         cp = m[1] === 'cp' ? n : n > 0 ? MATE - n : -MATE - n
+        pv = lines[i].match(/ pv (.+)$/)?.[1].trim().split(/\s+/) ?? []
         break
       }
       const whiteToMove = fen.split(' ')[1] === 'w'
-      return { best: best && best !== '(none)' ? best : null, cp: whiteToMove ? cp : -cp }
+      return { best: best && best !== '(none)' ? best : null, cp: whiteToMove ? cp : -cp, pv }
     })
   }
 
-  terminate() {
+  /**
+   * Cierra el motor. Por defecto las búsquedas pendientes se quedan sin respuesta (quien lo cierra ya no las espera).
+   * Con `fail`, se rechazan, para que quien espera pueda reintentar con otro motor.
+   */
+  terminate(opts: { fail?: boolean } = {}) {
+    this.dead = true
     this.worker.terminate()
     this.handlers.clear()
+    if (opts.fail) [...this.failers].forEach((f) => f(new EngineError('terminated')))
+    else this.failers.clear()
   }
 }
 

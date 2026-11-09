@@ -1,3 +1,4 @@
+import { dayKey } from './xp'
 import { isRatedBotGame, normalize, type EndgameResult, type GameRecord, type State } from './store'
 
 /** Une dos diccionarios quedándose, en cada clave, con lo más reciente (`last`). */
@@ -23,6 +24,19 @@ function mergeEndgames(a: Record<string, EndgameResult>, b: Record<string, Endga
       tries: Math.max(x.tries, y.tries),
       last: Math.max(x.last, y.last),
     }
+  }
+  return out
+}
+
+/** XP por día y dispositivo: cada dispositivo solo suma, así que nos quedamos con el máximo de cada uno. */
+function mergeDays(a: State['days'], b: State['days']) {
+  const out: State['days'] = {}
+  for (const [day, devs] of [...Object.entries(a), ...Object.entries(b)]) {
+    const cur = out[day] ?? {}
+    // Formato antiguo (un número): lo tratamos como un dispositivo «antiguo».
+    const entries = typeof devs === 'number' ? [['antiguo', devs] as const] : Object.entries(devs)
+    for (const [dev, n] of entries) cur[dev] = Math.max(cur[dev] ?? 0, n)
+    out[day] = cur
   }
   return out
 }
@@ -76,6 +90,10 @@ export function mergeStates(localIn: State, remoteIn: State, opts: { join?: bool
       history: after(loser.history),
       cards: afterRec(loser.cards),
       endgames: afterRec(loser.endgames),
+      // XP y lecciones del otro dispositivo desde el día del borrado (las de antes se borraron).
+      days: Object.fromEntries(Object.entries(loser.days).filter(([k]) => k >= dayKey(winner.epochAt))),
+      lessons: Object.fromEntries(Object.entries(loser.lessons).filter(([, ts]) => ts > winner.epochAt)),
+      rushBest: 0,
     }
   }
   const epochSide = opts.join ? remote : a
@@ -92,6 +110,9 @@ export function mergeStates(localIn: State, remoteIn: State, opts: { join?: bool
     repertoireAt: Math.max(a.repertoireAt, b.repertoireAt),
     cards: newestByKey(a.cards, b.cards),
     endgames: mergeEndgames(a.endgames, b.endgames),
+    days: mergeDays(a.days, b.days),
+    rushBest: Math.max(a.rushBest, b.rushBest),
+    lessons: { ...b.lessons, ...a.lessons },
     testDone: a.testDone || b.testDone,
     testCount: Math.max(a.testCount, b.testCount),
     games: union(a.games, b.games, (g) => g.id, keepAnalysed).sort((x, y) => x.ts - y.ts),

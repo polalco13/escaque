@@ -20,6 +20,9 @@ const base = (over: Partial<State> = {}): State => ({
   repertoireAt: 0,
   cards: {},
   endgames: {},
+  days: {},
+  rushBest: 0,
+  lessons: {},
   ...over,
 })
 
@@ -143,6 +146,16 @@ describe('fusión de progreso entre dispositivos', () => {
     const b = base({ repertoire: ['italiana'], repertoireAt: 9 })
     expect(mergeStates(a, b).repertoire).toEqual(['italiana'])
     expect(mergeStates(b, a).repertoire).toEqual(['italiana'])
+  })
+
+  it('XP por día, récord de Rush y lecciones: no se pierde nada de ningún lado', () => {
+    // d2: el móvil llevaba 10 y el portátil 25 (el portátil aún no tenía lo del móvil): se suman.
+    const a = base({ days: { d1: { movil: 40 }, d2: { movil: 10 } }, rushBest: 12, lessons: { casillas: 5 } })
+    const b = base({ days: { d2: { portatil: 25 }, d3: { portatil: 30 } }, rushBest: 9, lessons: { piezas: 7 } })
+    const m = mergeStates(a, b)
+    expect(m.days).toEqual({ d1: { movil: 40 }, d2: { movil: 10, portatil: 25 }, d3: { portatil: 30 } })
+    expect(m.rushBest).toBe(12)
+    expect(Object.keys(m.lessons).sort()).toEqual(['casillas', 'piezas'])
   })
 
   it('fusionar algo consigo mismo no cambia nada', () => {

@@ -2,6 +2,7 @@
 // Sin cuentas: un código secreto aleatorio identifica tu progreso. Quien tenga el código, lo tiene.
 import { useSyncExternalStore } from 'react'
 import { mergeStates } from './merge'
+import { totalXp } from './xp'
 import { getState, normalize, onLocalChange, replaceState, type State } from './store'
 
 const META_KEY = 'escaque:sync'
@@ -82,7 +83,7 @@ async function readRemote(r: Response) {
 
 /** Lo que importa para saber si hay que subir algo tras fusionar. */
 const fingerprint = (s: State) =>
-  [s.epoch, s.profileAt, s.repertoireAt, Object.values(s.cards).reduce((n, c) => n + c.reviews, 0), Object.values(s.endgames).reduce((n, e) => n + e.tries, 0), s.games.length, s.games.filter((g) => g.analysis).length, s.puzzles.length, s.history.length, s.friends.length, s.me.length, s.testDone].join('|')
+  [s.epoch, totalXp(s.days), s.rushBest, Object.keys(s.lessons).length, s.profileAt, s.repertoireAt, Object.values(s.cards).reduce((n, c) => n + c.reviews, 0), Object.values(s.endgames).reduce((n, e) => n + e.tries, 0), s.games.length, s.games.filter((g) => g.analysis).length, s.puzzles.length, s.history.length, s.friends.length, s.me.length, s.testDone].join('|')
 
 /** Baja lo que hay en la nube, lo fusiona con lo local y sube el resultado si hace falta. */
 export async function syncNow() {

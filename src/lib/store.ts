@@ -57,6 +57,12 @@ export type State = {
   /** Tarjetas de repaso por línea de apertura. */
   cards: Record<string, Card>
   endgames: Record<string, EndgameResult>
+  /** XP ganado cada día (clave AAAA-MM-DD, fecha local) y por dispositivo. */
+  days: Record<string, Record<string, number>>
+  /** Mejor puntuación en Puzzle Rush. */
+  rushBest: number
+  /** Lecciones de «Aprende» completadas (cuándo). */
+  lessons: Record<string, number>
 }
 
 export const TEST_LENGTH = 15
@@ -79,6 +85,9 @@ const initial = (): State => ({
   repertoireAt: 0,
   cards: {},
   endgames: {},
+  days: {},
+  rushBest: 0,
+  lessons: {},
 })
 
 function load(): State {

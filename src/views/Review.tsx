@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Explain } from '../components/Explain'
 import { Engine } from '../lib/engine'
 import { analyseGame, phaseOf, TAG_LABEL, winPct, type Analysis, type Tag } from '../lib/analysis'
 import { isBotGame, update, useStore } from '../lib/store'
+import { fig } from '../lib/notation'
 
 type Props = { gameId: string; onBack: () => void }
 
@@ -135,7 +137,7 @@ export function Review({ gameId, onBack }: Props) {
                 {Math.ceil((cursor + 1) / 2)}
                 {move?.color === 'b' ? '…' : '.'}
               </span>{' '}
-              <strong>{move?.san}</strong>
+              <strong>{move?.san && fig(move.san)}</strong>
               {move?.tag ? (
                 <span className="tag" style={{ background: TAG_COLOR[move.tag] }}>
                   {TAG_LABEL[move.tag]}
@@ -159,7 +161,7 @@ export function Review({ gameId, onBack }: Props) {
             <div className="move-verdict">
               <p className="eyebrow">{move.color === game.color ? 'Tu jugada' : isBotGame(game) ? 'Jugada del bot' : 'Jugada del rival'}</p>
               <p className="verdict-line">
-                <strong>{move.san}</strong>
+                <strong>{fig(move.san)}</strong>
                 {move.tag ? (
                   <span className="tag" style={{ background: TAG_COLOR[move.tag] }}>
                     {TAG_LABEL[move.tag]} · −{Math.round(move.loss)}%
@@ -170,9 +172,12 @@ export function Review({ gameId, onBack }: Props) {
               </p>
               {move.tag && move.bestSan && (
                 <p className="muted">
-                  Lo mejor era <strong className="best">{move.bestSan}</strong> (flecha verde). Probabilidad de ganar después
+                  Lo mejor era <strong className="best">{fig(move.bestSan)}</strong> (flecha verde). Probabilidad de ganar después
                   de tu jugada: {Math.round(winPct((game.color === 'w' ? 1 : -1) * analysis.evals[cursor + 1]))}%.
                 </p>
+              )}
+              {move.tag && move.color === game.color && (
+                <Explain fenBefore={move.fenBefore} uci={move.uci} userColor={game.color} bestUci={move.bestUci} />
               )}
             </div>
           )}
@@ -196,9 +201,9 @@ export function Review({ gameId, onBack }: Props) {
                   <button className={m.i === cursor ? 'is-active' : ''} onClick={() => goTo(m.i)}>
                     <span className="tag-dot" style={{ background: TAG_COLOR[m.tag!] }} />
                     <span>
-                      {Math.ceil(m.ply / 2)}. {m.san}
+                      {Math.ceil(m.ply / 2)}. {fig(m.san)}
                     </span>
-                    <span className="muted">{m.bestSan ? `mejor ${m.bestSan}` : ''}</span>
+                    <span className="muted">{m.bestSan ? `mejor ${fig(m.bestSan)}` : ''}</span>
                   </button>
                 </li>
               ))}

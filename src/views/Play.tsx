@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { AlertTriangle, Eye, Flag, Lightbulb, Loader2, RotateCcw, Search, Swords, Undo2 } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Explain } from '../components/Explain'
 import { RevealParent } from '../components/Reveal'
 import { uciToSan, winPct } from '../lib/analysis'
 import { Engine } from '../lib/engine'
 import { BOTS, suggestedBot, type Bot } from '../lib/levels'
 import { rate } from '../lib/rating'
 import { estimate, getState, isRatedBotGame, update, useStore, type GameRecord } from '../lib/store'
+import { fig } from '../lib/notation'
+import { addXp, XP } from '../lib/xp'
 
 type Props = { onReview: (id: string) => void }
 type ColorChoice = 'w' | 'b' | 'random'
@@ -46,7 +49,7 @@ type Hint = {
   uci?: string
   arrow?: { from: string; to: string; color: string }
 }
-type Warning = { san: string; loss: number; bestUci: string | null; bestSan: string | null }
+type Warning = { san: string; uci: string; fenBefore: string; loss: number; bestUci: string | null; bestSan: string | null }
 
 export function Play({ onReview }: Props) {
   const s = useStore()
@@ -164,6 +167,9 @@ export function Play({ onReview }: Props) {
     }
     update((st) => ({ ...st, ...(assisted ? {} : { game: after }), games: [...st.games, rec] }))
     setRecord(rec)
+    // Una partida abandonada nada más empezar no da XP.
+    if (g.history().length >= 10 || reason !== 'Abandono')
+      addXp(XP.gamePlayed + (result === 'win' ? XP.gameWon : result === 'draw' ? XP.gameDrawn : 0))
     setPhase('over')
   }
 
@@ -243,7 +249,7 @@ export function Play({ onReview }: Props) {
     const uci = m.from + m.to + (m.promotion ?? '')
     const loss = uci === before.best ? 0 : Math.max(0, winPct(pov * before.cp) - winPct(pov * after.cp))
     if (loss >= WARN_LOSS) {
-      setWarning({ san: m.san, loss, bestUci: before.best, bestSan: uciToSan(fenBefore, before.best) })
+      setWarning({ san: m.san, uci, fenBefore, loss, bestUci: before.best, bestSan: uciToSan(fenBefore, before.best) })
       return
     }
     botMove(current.current.color)
@@ -506,11 +512,11 @@ export function Play({ onReview }: Props) {
           <div className="coach-warning card">
             <RevealParent />
             <p className="coach-title">
-              <AlertTriangle size={20} strokeWidth={1.5} /> Cuidado con {warning.san}
+              <AlertTriangle size={20} strokeWidth={1.5} /> Cuidado con {fig(warning.san)}
             </p>
             <p className="muted">
               Esa jugada te quita un {Math.round(warning.loss)}% de probabilidad de ganar.
-              {warning.bestSan ? ` Lo mejor era ${warning.bestSan} (flecha verde).` : ''}
+              {warning.bestSan ? ` Lo mejor era ${fig(warning.bestSan)} (flecha verde).` : ''}
             </p>
             <div className="row">
               <button className="btn primary" onClick={undoMistake}>
@@ -520,6 +526,7 @@ export function Play({ onReview }: Props) {
                 Seguir así
               </button>
             </div>
+            <Explain fenBefore={warning.fenBefore} uci={warning.uci} userColor={color} bestUci={warning.bestUci} />
           </div>
         )}
         {pendingAid && (
@@ -542,7 +549,7 @@ export function Play({ onReview }: Props) {
         {activeHint && !warning && (
           <p className="lesson coach-hint">
             <RevealParent />
-            {activeHint.text}
+            {fig(activeHint.text)}
           </p>
         )}
       </div>
@@ -577,8 +584,8 @@ export function Play({ onReview }: Props) {
               {pairs.map(([w, b], i) => (
                 <li key={i}>
                   <span className="n">{i + 1}.</span>
-                  <span>{w}</span>
-                  <span>{b ?? ''}</span>
+                  <span>{fig(w)}</span>
+                  <span>{b ? fig(b) : ''}</span>
                 </li>
               ))}
               {!pairs.length && <li className="muted">{color === 'w' ? 'Empiezas tú.' : 'Empieza el bot.'}</li>}
@@ -615,7 +622,7 @@ function MoveStrip({ moves, empty }: { moves: string[]; empty: string }) {
         moves.map((m, i) => (
           <span key={i}>
             {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
-            {m}
+            {fig(m)}
           </span>
         ))
       ) : (

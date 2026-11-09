@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Crown, Puzzle } from 'lucide-react'
+import { BookOpen, ChevronRight, Crown, GraduationCap, Puzzle, Zap } from 'lucide-react'
 import { ENDGAMES } from '../lib/endgames'
 import { todayQueue } from '../lib/openings'
 import { isToday, useStore } from '../lib/store'
@@ -10,13 +10,28 @@ export function Train({ go }: { go: (v: View) => void }) {
   const q = todayQueue(s.repertoire, s.cards)
   const solved = ENDGAMES.filter((e) => s.endgames[e.id]?.solved).length
 
+  const learned = ['board', 'pieces', 'notation', 'mate', 'glossary'].filter((id) => s.lessons[id]).length
   const items = [
+    {
+      icon: GraduationCap,
+      title: 'Aprende lo básico',
+      text: 'El tablero, cómo se mueven las piezas, cómo se leen las jugadas y el glosario. Empieza por aquí.',
+      meta: `${learned}/5`,
+      go: () => go({ name: 'learn' }),
+    },
     {
       icon: Puzzle,
       title: 'Táctica',
       text: 'Puzzles a tu nivel. Es lo que más rápido sube el Elo al principio.',
       meta: s.testDone ? `${Math.round(s.puzzle.r)} · hoy ${puzzlesToday}` : 'Haz el test',
       go: () => go({ name: 'puzzles', mode: s.testDone ? 'train' : 'test' }),
+    },
+    {
+      icon: Zap,
+      title: 'Puzzle Rush',
+      text: '3 minutos, cada vez más difícil, tres fallos y fuera. ¿Superas tu récord?',
+      meta: s.rushBest ? `récord ${s.rushBest}` : 'Nuevo',
+      go: () => go({ name: 'rush' }),
     },
     {
       icon: BookOpen,

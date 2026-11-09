@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GraduationCap, History, LayoutDashboard, Swords, Users } from 'lucide-react'
+import { Flame, GraduationCap, History, LayoutDashboard, Swords, Users } from 'lucide-react'
 import { Dashboard } from './views/Dashboard'
 import { Play } from './views/Play'
 import { Puzzles } from './views/Puzzles'
@@ -9,7 +9,11 @@ import { Friends } from './views/Friends'
 import { Train } from './views/Train'
 import { Openings } from './views/Openings'
 import { Endgames } from './views/Endgames'
+import { Rush } from './views/Rush'
+import { Learn } from './views/Learn'
 import { estimate, useStore } from './lib/store'
+import { streakOf } from './lib/xp'
+import { XpToast } from './components/XpToast'
 
 export type View =
   | { name: 'home' }
@@ -21,6 +25,8 @@ export type View =
   | { name: 'train' }
   | { name: 'openings' }
   | { name: 'endgames' }
+  | { name: 'rush' }
+  | { name: 'learn' }
 
 const NAV = [
   { name: 'home', label: 'Inicio', icon: LayoutDashboard },
@@ -34,6 +40,7 @@ export default function App() {
   const [view, setView] = useState<View>({ name: 'home' })
   const s = useStore()
   const est = estimate(s)
+  const streak = streakOf(s.days)
 
   const go = (v: View) => {
     setView(v)
@@ -44,7 +51,7 @@ export default function App() {
   const active =
     view.name === 'review'
       ? 'games'
-      : view.name === 'puzzles' || view.name === 'openings' || view.name === 'endgames'
+      : view.name === 'puzzles' || view.name === 'openings' || view.name === 'endgames' || view.name === 'rush' || view.name === 'learn'
         ? 'train'
         : view.name
 
@@ -70,9 +77,13 @@ export default function App() {
           <div className="nav-level">
             <span className="eyebrow">Tu Elo</span>
             <strong>{Math.round(est.r)}</strong>
+            <span className={`nav-streak ${streak.today ? 'lit' : ''}`}>
+              <Flame size={16} strokeWidth={1.5} /> {streak.days} {streak.days === 1 ? 'día' : 'días'}
+            </span>
           </div>
         )}
       </nav>
+      <XpToast />
       <main className="main">
         {view.name === 'home' && <Dashboard go={go} />}
         {view.name === 'play' && <Play onReview={(gameId) => go({ name: 'review', gameId })} />}
@@ -83,6 +94,8 @@ export default function App() {
         {view.name === 'train' && <Train go={go} />}
         {view.name === 'openings' && <Openings onBack={() => go({ name: 'train' })} />}
         {view.name === 'endgames' && <Endgames onBack={() => go({ name: 'train' })} />}
+        {view.name === 'rush' && <Rush onBack={() => go({ name: 'train' })} />}
+        {view.name === 'learn' && <Learn onBack={() => go({ name: 'train' })} />}
       </main>
     </div>
   )

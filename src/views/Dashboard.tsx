@@ -9,6 +9,7 @@ import { pct } from './Friends'
 import { isMotif, themeName } from '../lib/themes'
 import type { View } from '../App'
 import { SyncCard } from '../components/SyncCard'
+import { StreakCard } from '../components/StreakCard'
 
 type Props = { go: (v: View) => void }
 
@@ -148,6 +149,8 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
 
   return (
     <div className="page">
+      <StreakCard s={s} />
+
       <section className="hero card">
         <div className="hero-main">
           <p className="eyebrow">Tu nivel ahora</p>

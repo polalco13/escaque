@@ -7,29 +7,11 @@ import { tierOf } from '../lib/levels'
 import { rate } from '../lib/rating'
 import { estimate, getState, TEST_LENGTH, update, useStore } from '../lib/store'
 import { isMotif, themeName } from '../lib/themes'
+import { addXp, XP } from '../lib/xp'
+import { loadBank, pick, type Puzzle } from '../lib/puzzleBank'
 
-type Puzzle = { id: string; fen: string; moves: string[]; rating: number; themes: string[] }
 type Props = { mode: 'test' | 'train'; onHome: () => void }
 type Status = 'loading' | 'opponent' | 'playing' | 'solved' | 'failed'
-
-let bank: Promise<Puzzle[]> | null = null
-const loadBank = () =>
-  (bank ??= fetch(`${import.meta.env.BASE_URL}puzzles.json`)
-    .then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      return r.json()
-    })
-    .catch((e) => {
-      bank = null // que el siguiente intento vuelva a descargarlo
-      throw e
-    }))
-
-function pick(all: Puzzle[], target: number, seen: Set<string>) {
-  const pool = all.filter((p) => !seen.has(p.id))
-  const list = pool.length ? pool : all
-  const closest = [...list].sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target)).slice(0, 25)
-  return closest[Math.floor(Math.random() * closest.length)]
-}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -106,6 +88,7 @@ export function Puzzles({ mode, onHome }: Props) {
       }
     })
     setStatus(solved ? 'solved' : 'failed')
+    addXp(solved ? XP.puzzleSolved : XP.puzzleFailed)
   }
 
   const onMove = (from: string, to: string) => {
