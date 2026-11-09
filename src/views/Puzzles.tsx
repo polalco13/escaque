@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowRight, Check, Eye, LayoutDashboard, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { RevealParent } from '../components/Reveal'
 import { tierOf } from '../lib/levels'
 import { rate } from '../lib/rating'
 import { estimate, getState, TEST_LENGTH, update, useStore } from '../lib/store'
@@ -179,6 +180,7 @@ export function Puzzles({ mode, onHome }: Props) {
         <p className="eyebrow">{mode === 'test' ? 'Test de nivel' : 'Táctica'}</p>
         {status === 'solved' || status === 'failed' ? (
           <div className="result">
+            <RevealParent />
             <h2 className={`result-title ${status === 'solved' ? 'win' : 'loss'}`}>
               {status === 'solved' ? (
                 <>
@@ -217,6 +219,7 @@ export function Puzzles({ mode, onHome }: Props) {
           </div>
         ) : error ? (
           <div className="result">
+            <RevealParent />
             <p className="muted">No se han podido cargar los puzzles.</p>
             <button className="btn primary" onClick={next}>
               Reintentar

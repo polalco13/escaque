@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, ArrowRight, BookOpen, Check, Lightbulb, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { RevealParent } from '../components/Reveal'
 import {
   DEFAULT_REPERTOIRE,
   lineById,
@@ -291,6 +292,7 @@ function LineDrill({
         </ol>
         {done ? (
           <div className="result">
+            <RevealParent />
             <h2 className={`result-title ${learn || !missed ? 'win' : 'loss'}`}>
               {learn ? (
                 <>
@@ -324,6 +326,7 @@ function LineDrill({
             {!learn && !wrong && <p className="muted">{myTurn ? 'Tu jugada.' : 'Juega el rival…'}</p>}
             {wrong && (
               <p className="error">
+                <RevealParent />
                 No es esa. Aquí se juega <strong>{wrong}</strong>: juégala para seguir.
               </p>
             )}

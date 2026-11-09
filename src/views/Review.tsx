@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Board } from '../components/Board'
 import { Engine } from '../lib/engine'
@@ -13,7 +13,20 @@ export function Review({ gameId, onBack }: Props) {
   const s = useStore()
   const game = s.games.find((g) => g.id === gameId)
   const [progress, setProgress] = useState(0)
-  const [cursor, setCursor] = useState(0)
+  // Al abrir una partida ya analizada, empezamos en tu primer error (si lo hay).
+  const [cursor, setCursor] = useState(() =>
+    Math.max(0, game?.analysis?.moves.findIndex((m) => m.color === game.color && (m.tag === 'blunder' || m.tag === 'mistake')) ?? 0),
+  )
+  const boardRef = useRef<HTMLDivElement>(null)
+  /** En el móvil la lista queda debajo del tablero: al elegir un momento, subimos a verlo. */
+  const goTo = (i: number) => {
+    setCursor(i)
+    const el = boardRef.current
+    if (el && el.getBoundingClientRect().top < 0) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    }
+  }
   const analysis = game?.analysis
 
   useEffect(() => {
@@ -107,7 +120,7 @@ export function Review({ gameId, onBack }: Props) {
       <EvalGraph analysis={analysis} userColor={game.color} cursor={cursor} onPick={setCursor} />
 
       <div className="review-body">
-        <div className="play-board">
+        <div className="play-board reveal" ref={boardRef}>
           <Board
             fen={move?.fenBefore ?? analysis.moves[0]?.fenBefore}
             orientation={game.color === 'w' ? 'white' : 'black'}
@@ -117,8 +130,19 @@ export function Review({ gameId, onBack }: Props) {
             <button className="icon-btn" aria-label="Jugada anterior" onClick={() => setCursor((c) => Math.max(0, c - 1))}>
               <ChevronLeft size={20} strokeWidth={1.5} />
             </button>
-            <span className="muted">
-              Jugada {Math.ceil((cursor + 1) / 2)} de {Math.ceil(analysis.moves.length / 2)}
+            <span className="nav-verdict">
+              <span className="muted">
+                {Math.ceil((cursor + 1) / 2)}
+                {move?.color === 'b' ? '…' : '.'}
+              </span>{' '}
+              <strong>{move?.san}</strong>
+              {move?.tag ? (
+                <span className="tag" style={{ background: TAG_COLOR[move.tag] }}>
+                  {TAG_LABEL[move.tag]}
+                </span>
+              ) : (
+                <span className="muted"> · de {Math.ceil(analysis.moves.length / 2)}</span>
+              )}
             </span>
             <button
               className="icon-btn"
@@ -169,7 +193,7 @@ export function Review({ gameId, onBack }: Props) {
             <ul className="moments">
               {keyMoments.map((m) => (
                 <li key={m.i}>
-                  <button className={m.i === cursor ? 'is-active' : ''} onClick={() => setCursor(m.i)}>
+                  <button className={m.i === cursor ? 'is-active' : ''} onClick={() => goTo(m.i)}>
                     <span className="tag-dot" style={{ background: TAG_COLOR[m.tag!] }} />
                     <span>
                       {Math.ceil(m.ply / 2)}. {m.san}

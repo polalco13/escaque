@@ -42,9 +42,9 @@ export function Friends({ go }: { go: (v: View) => void }) {
         </p>
       </header>
 
-      <Accounts s={s} />
       <Scoreboard s={s} refreshing={refreshing} onRefresh={refresh} go={go} />
       <AddFriend />
+      <Accounts s={s} />
       {s.me.length > 0 && <ImportCard go={go} />}
     </div>
   )
@@ -98,6 +98,7 @@ function AccountRow({ platform, profile }: { platform: Platform; profile?: Profi
           id={`acc-${platform}`}
           className="input"
           placeholder="Tu nombre de usuario"
+          enterKeyHint="done"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -264,6 +265,7 @@ function AddFriend() {
           className="input"
           placeholder={`Usuario de ${PLATFORM_NAME[platform]}`}
           aria-label="Usuario"
+          enterKeyHint="next"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -274,6 +276,7 @@ function AddFriend() {
           className="input"
           placeholder="Cómo le llamas (opcional)"
           aria-label="Nombre"
+          enterKeyHint="done"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -287,7 +290,7 @@ function AddFriend() {
   )
 }
 
-export function ImportCard({ go }: { go: (v: View) => void }) {
+export function ImportCard({ go, compact = false }: { go: (v: View) => void; compact?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -303,6 +306,20 @@ export function ImportCard({ go }: { go: (v: View) => void }) {
     }
     setBusy(false)
   }
+
+  if (compact)
+    return (
+      <section className="card stack">
+        <div className="row-between">
+          <p className="muted">Tus partidas de Lichess y Chess.com</p>
+          <button className="btn" onClick={run} disabled={busy}>
+            {busy ? <Loader2 size={18} strokeWidth={1.5} className="spin" /> : <Download size={18} strokeWidth={1.5} />}{' '}
+            Importar
+          </button>
+        </div>
+        {msg && <p className="fine">{msg}</p>}
+      </section>
+    )
 
   return (
     <section className="card stack">

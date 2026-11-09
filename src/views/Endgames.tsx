@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, Check, CircleDashed, Lightbulb, Loader2, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { RevealParent } from '../components/Reveal'
 import { Engine } from '../lib/engine'
 import { ENDGAMES, GOAL_TEXT, type Endgame } from '../lib/endgames'
 import { update, useStore } from '../lib/store'
@@ -203,6 +204,7 @@ function EndgameDrill({ eg, onExit }: { eg: Endgame; onExit: () => void }) {
         <p className="muted">{eg.task}</p>
         {outcome ? (
           <div className="result">
+            <RevealParent />
             <h2 className={`result-title ${outcome.ok ? 'win' : 'loss'}`}>
               {outcome.ok ? <Check size={26} strokeWidth={1.5} /> : <X size={26} strokeWidth={1.5} />}
               {outcome.ok ? 'Conseguido' : 'No ha salido'}

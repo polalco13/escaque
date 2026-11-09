@@ -158,9 +158,11 @@ strong {
   transition: background 0.15s, color 0.15s;
 }
 
-.nav-item:hover {
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:hover {
   color: var(--text);
   background: var(--surface);
+  }
 }
 
 .nav-item.is-active {
@@ -235,8 +237,10 @@ strong {
   transition: transform 0.12s, background 0.15s, border-color 0.15s;
 }
 
-.btn:hover {
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
   border-color: #3a423b;
+  }
 }
 
 .btn:active {
@@ -249,8 +253,10 @@ strong {
   color: var(--accent-ink);
 }
 
-.btn.primary:hover {
+@media (hover: hover) and (pointer: fine) {
+  .btn.primary:hover {
   background: #f0c264;
+  }
 }
 
 .btn.ghost {
@@ -259,12 +265,16 @@ strong {
   color: var(--muted);
 }
 
-.btn.ghost:hover {
+@media (hover: hover) and (pointer: fine) {
+  .btn.ghost:hover {
   color: var(--text);
+  }
 }
 
-.btn.danger:hover {
+@media (hover: hover) and (pointer: fine) {
+  .btn.danger:hover {
   color: var(--bad);
+  }
 }
 
 .btn.big {
@@ -420,8 +430,10 @@ strong {
   text-align: left;
 }
 
-.tasks button:hover {
+@media (hover: hover) and (pointer: fine) {
+  .tasks button:hover {
   background: var(--surface-2);
+  }
 }
 
 .tasks button.done span:nth-of-type(1) {
@@ -497,8 +509,10 @@ strong {
   transition: border-color 0.15s, background 0.15s;
 }
 
-.bot:hover {
+@media (hover: hover) and (pointer: fine) {
+  .bot:hover {
   border-color: #3a423b;
+  }
 }
 
 .bot.is-active {
@@ -828,9 +842,14 @@ strong {
   text-align: left;
 }
 
-.moments button:hover,
 .moments button.is-active {
   background: var(--surface-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .moments button:hover {
+  background: var(--surface-2);
+  }
 }
 
 .tag-dot {
@@ -1227,9 +1246,11 @@ a.icon-btn {
   transition: border-color 0.15s, transform 0.12s;
 }
 
-.train-card:hover,
+@media (hover: hover) and (pointer: fine) {
+  .train-card:hover,
 .eg-card:hover {
   border-color: #3a423b;
+  }
 }
 
 .train-card:active,
@@ -1353,4 +1374,416 @@ a.icon-btn {
   .eg-card .meta {
     grid-column: 2;
   }
+}
+
+/* ————————————————————————————————————————————————
+   Móvil: que se sienta como una app instalada
+   ———————————————————————————————————————————————— */
+
+html {
+  /* Sin destello gris al tocar: cada control tiene su propio :active */
+  -webkit-tap-highlight-color: transparent;
+  /* Sin inflar el texto al girar el móvil */
+  -webkit-text-size-adjust: 100%;
+  /* Sin «tirar para recargar» ni rebote de toda la página: es una app, no un documento */
+  overscroll-behavior: none;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+/* Controles: respuesta inmediata (sin la espera del doble toque) y sin seleccionar su texto al mantener pulsado */
+button,
+a,
+[role='button'],
+[role='radio'],
+.board {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Las piezas se arrastran: el gesto es suyo (el resto del tablero deja hacer scroll) */
+.board [data-piece] {
+  touch-action: none;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px; /* menos de 16px hace zoom en iOS al enfocar */
+}
+
+/* Respuesta al pulsar en todo lo que se toca */
+.nav-item:active,
+.bot:active,
+.tasks button:active,
+.moments button:active,
+.choice:active,
+.segmented button:active,
+.icon-btn:active {
+  transform: scale(0.96);
+}
+
+.nav-item,
+.bot,
+.tasks button,
+.moments button,
+.choice,
+.segmented button,
+.icon-btn {
+  transition: transform 120ms ease-out, background 150ms, color 150ms;
+}
+
+/* Desplazar hasta un resultado sin que lo tape la barra de abajo */
+.reveal {
+  scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  scroll-margin-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+
+/* Las listas con scroll propio no arrastran la página al llegar al final */
+.move-list,
+.moments {
+  overscroll-behavior: contain;
+}
+
+/* Tira compacta de jugadas (solo en móvil) */
+.move-strip {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .main {
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  /* Barra de abajo: la pestaña activa se ve de un vistazo */
+  .nav {
+    gap: 0;
+  }
+
+  .nav-item {
+    min-height: 54px;
+    font-size: 11px;
+    border-radius: 12px;
+  }
+
+  .nav-item span {
+    font-size: 11px;
+  }
+
+  .nav-item.is-active {
+    color: var(--accent);
+    background: rgba(232, 179, 75, 0.12);
+  }
+
+  .page {
+    gap: 14px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  /* Inicio: el nivel en un bloque compacto */
+  .hero {
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .hero-number {
+    font-size: 76px;
+  }
+
+  .hero-tier {
+    font-size: 22px;
+    margin: 4px 0 2px;
+  }
+
+  .ladder span {
+    height: 14px;
+    border-radius: 4px;
+  }
+
+  .focus {
+    padding: 12px 14px;
+  }
+
+  /* Tres cifras en una fila */
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stats .card {
+    padding: 12px;
+  }
+
+  .stats .stat-big {
+    font-size: 26px;
+  }
+
+  .stats .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+
+  .stats .muted {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .theme-bar {
+    grid-template-columns: minmax(0, 1fr) 70px 64px;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  /* Pantallas con tablero: todo lo importante cerca del tablero */
+  .play {
+    gap: 10px;
+  }
+
+  .play-board {
+    gap: 8px;
+  }
+
+  .play-side {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+
+  .play-side .eyebrow {
+    margin-bottom: 0;
+  }
+
+  .puzzle-prompt {
+    font-size: 21px;
+  }
+
+  .result-title {
+    font-size: 26px;
+  }
+
+  .result {
+    gap: 10px;
+  }
+
+  .player-tag {
+    font-size: 14px;
+  }
+
+  /* En partida: la lista larga se sustituye por una tira con las últimas jugadas */
+  .play-side .move-list {
+    display: none;
+  }
+
+  .move-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    min-height: 30px;
+    align-items: center;
+  }
+
+  .move-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .move-strip span {
+    flex: none;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+
+  .move-strip span:last-child {
+    color: var(--text);
+  }
+
+  /* Análisis */
+  .review {
+    gap: 12px;
+  }
+
+  .review-head {
+    gap: 8px;
+  }
+
+  .review-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .review-stats .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+  }
+
+  .review-stats .stat-big {
+    font-size: 24px;
+  }
+
+  .eval-graph svg {
+    height: 72px;
+  }
+
+  .verdict-line {
+    font-size: 20px;
+    flex-wrap: wrap;
+  }
+
+  /* Partidas: filas compactas */
+  .game-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px 14px;
+  }
+
+  .game-list .result-pill {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .game-list .btn .label {
+    display: none;
+  }
+
+  .game-list .btn {
+    min-width: 44px;
+    padding: 10px 12px;
+  }
+
+  /* Amigos: la X arriba a la derecha, sin fila propia */
+  .score-row {
+    position: relative;
+    padding-right: 40px;
+  }
+
+  .score-row .icon-btn.subtle {
+    position: absolute;
+    top: 6px;
+    right: 4px;
+  }
+
+  .account {
+    padding-bottom: 12px;
+  }
+}
+
+/* Móvil en horizontal: tablero y panel lado a lado, el tablero cabe en la altura */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  .nav {
+    padding-left: max(6px, env(safe-area-inset-left, 0px));
+    padding-right: max(6px, env(safe-area-inset-right, 0px));
+  }
+
+  .nav-item {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .main {
+    padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .play,
+  .review-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .board {
+    width: calc(100dvh - 140px);
+    max-width: calc(100dvh - 140px);
+  }
+
+  .play-side {
+    position: sticky;
+    top: 8px;
+  }
+}
+
+/* Pantallas muy bajas (iPhone SE): un poco menos de aire */
+@media (max-width: 900px) and (max-height: 700px) {
+  .main {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+
+  .hero-number {
+    font-size: 64px;
+  }
+}
+
+.result,
+.error,
+.lesson {
+  scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  scroll-margin-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+
+@media (max-width: 900px) {
+  .desktop-only {
+    display: none;
+  }
+}
+
+.your-turn {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgba(232, 179, 75, 0.15);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  /* En partida, el panel lateral es solo «Rendirse»: sin tarjeta */
+  .play-side.is-playing {
+    background: none;
+    border: 0;
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .play-side.is-playing .btn {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+}
+
+/* Safari de iOS no lanza «click» en elementos que no parecen pulsables (casillas vacías):
+   con cursor: pointer sí, y así funciona tocar la casilla de destino. */
+.board [data-square] {
+  cursor: pointer;
+}
+
+.nav-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-verdict strong {
+  font-family: var(--display);
+  font-size: 18px;
 }

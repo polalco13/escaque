@@ -14,13 +14,17 @@ type Props = { go: (v: View) => void }
 
 const DAILY_PUZZLES = 10
 
+// La cifra se anima solo la primera vez que abres el inicio en la sesión (no en cada visita).
+let countedUp = false
+
 function useCountUp(target: number) {
   const [v, setV] = useState(target)
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (countedUp || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setV(target)
       return
     }
+    countedUp = true
     const from = Math.max(0, target - 400)
     const t0 = performance.now()
     let raf = 0

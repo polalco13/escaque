@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard, type Arrow } from 'react-chessboard'
 
@@ -12,6 +12,8 @@ type Props = {
   arrows?: Arrow[]
 }
 
+/** Píxeles que puede moverse el dedo y que siga contando como toque (y no como arrastre). */
+const TAP_SLOP = 8
 const LAST = 'rgba(232, 179, 75, 0.38)'
 const SELECTED = 'rgba(232, 179, 75, 0.62)'
 
@@ -45,13 +47,40 @@ export function Board({ fen, orientation, onMove, interactive = false, lastMove,
       : { background: 'radial-gradient(circle, rgba(20,20,20,.32) 22%, transparent 24%)' }
   }
 
+  /** Tocar una casilla: mover si hay pieza seleccionada y es legal; si no, seleccionar. */
+  const tapSquare = (square: string, pieceType?: string) => {
+    if (!interactive) return
+    if (selected && targets.includes(square)) {
+      tryMove(selected, square)
+      return
+    }
+    setSelected(pieceType && pieceType[0] === turn && square !== selected ? square : null)
+  }
+
   const tryMove = (from: string, to: string) => {
     setSelected(null)
     return interactive && onMove ? onMove(from, to) : false
   }
 
+  // Toques propios con eventos pointer (iguales con dedo y con ratón): el manejo táctil de la
+  // librería pierde toques en Safari de iOS. Si el dedo casi no se ha movido, es un toque.
+  const down = useRef<{ x: number; y: number } | null>(null)
+  const onPointerDown = (e: PointerEvent) => {
+    down.current = { x: e.clientX, y: e.clientY }
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    const d = down.current
+    down.current = null
+    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP_SLOP) return
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-square]')
+    const square = el?.dataset.square
+    if (!square) return
+    const p = chess.get(square as Square)
+    tapSquare(square, p ? p.color : undefined)
+  }
+
   return (
-    <div className="board">
+    <div className="board" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
       <Chessboard
         options={{
           position: fen,
@@ -64,14 +93,16 @@ export function Board({ fen, orientation, onMove, interactive = false, lastMove,
           lightSquareStyle: { backgroundColor: '#ecdab9' },
           boardStyle: { borderRadius: '6px', overflow: 'hidden', boxShadow: '0 24px 60px -20px rgba(0,0,0,.7)' },
           canDragPiece: ({ piece }) => interactive && piece.pieceType[0] === turn,
-          onPieceDrop: ({ sourceSquare, targetSquare }) => (targetSquare ? tryMove(sourceSquare, targetSquare) : false),
-          onSquareClick: ({ square, piece }) => {
-            if (!interactive) return
-            if (selected && targets.includes(square)) {
-              tryMove(selected, square)
-              return
+          // Un toque corto no empieza un arrastre: así funciona «tocar y tocar».
+          dragActivationDistance: TAP_SLOP,
+          onPieceDrop: ({ sourceSquare, targetSquare, piece }) => {
+            if (!targetSquare) return false
+            // Soltar la pieza donde estaba equivale a tocarla.
+            if (targetSquare === sourceSquare) {
+              tapSquare(sourceSquare, piece.pieceType)
+              return false
             }
-            setSelected(piece && piece.pieceType[0] === turn && square !== selected ? square : null)
+            return tryMove(sourceSquare, targetSquare)
           },
         }}
       />

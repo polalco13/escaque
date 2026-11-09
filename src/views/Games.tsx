@@ -74,7 +74,7 @@ export function Games({ go }: { go: (v: View) => void }) {
         <h1>Tus partidas</h1>
       </header>
 
-      {s.me.length > 0 && <ImportCard go={go} />}
+      {s.me.length > 0 && <ImportCard go={go} compact />}
 
       {pending.length > 0 && (
         <section className="card stack">
@@ -94,7 +94,7 @@ export function Games({ go }: { go: (v: View) => void }) {
                 {pending.length} {pending.length === 1 ? 'partida sin analizar' : 'partidas sin analizar'}
               </p>
               <button className="btn" onClick={analyseAll}>
-                <Sparkles size={18} strokeWidth={1.5} /> Analizar {pending.length === 1 ? 'la' : 'todas'}
+                <Sparkles size={18} strokeWidth={1.5} /> {pending.length === 1 ? 'Analizarla' : 'Analizar todas'}
               </button>
             </div>
           )}
@@ -124,13 +124,18 @@ export function Games({ go }: { go: (v: View) => void }) {
                     <ExternalLink size={18} strokeWidth={1.5} />
                   </a>
                 )}
-                <button className="btn" onClick={() => go({ name: 'review', gameId: g.id })} disabled={!!batch}>
+                <button
+                  className="btn"
+                  onClick={() => go({ name: 'review', gameId: g.id })}
+                  disabled={!!batch}
+                  aria-label={g.analysis ? 'Ver análisis' : 'Analizar'}
+                >
                   {batch && !g.analysis ? (
                     <Loader2 size={18} strokeWidth={1.5} className="spin" />
                   ) : (
                     <Search size={18} strokeWidth={1.5} />
                   )}{' '}
-                  {g.analysis ? 'Ver análisis' : 'Analizar'}
+                  <span className="label">{g.analysis ? 'Ver análisis' : 'Analizar'}</span>
                 </button>
               </div>
             </li>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Flag, Loader2, RotateCcw, Search, Swords } from 'lucide-react'
 import { Board } from '../components/Board'
+import { RevealParent } from '../components/Reveal'
 import { Engine } from '../lib/engine'
 import { BOTS, suggestedBot, type Bot } from '../lib/levels'
 import { rate } from '../lib/rating'
@@ -9,6 +10,29 @@ import { estimate, getState, isBotGame, update, useStore, type GameRecord } from
 
 type Props = { onReview: (id: string) => void }
 type ColorChoice = 'w' | 'b' | 'random'
+
+// La partida en curso se guarda para retomarla si sales de la pantalla o se cierra la app
+// (en el móvil pasa a menudo: un toque en otra pestaña, o iOS cierra la app en segundo plano).
+const LIVE_KEY = 'escaque:live'
+type Live = { pgn: string; color: 'w' | 'b'; botLevel: number }
+
+function loadLive(): Live | null {
+  try {
+    const raw = localStorage.getItem(LIVE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function saveLive(l: Live | null) {
+  try {
+    if (l) localStorage.setItem(LIVE_KEY, JSON.stringify(l))
+    else localStorage.removeItem(LIVE_KEY)
+  } catch {
+    /* sin almacenamiento: la partida solo vive en memoria */
+  }
+}
 
 export function Play({ onReview }: Props) {
   const s = useStore()
@@ -29,17 +53,54 @@ export function Play({ onReview }: Props) {
   const current = useRef({ color, bot })
   current.current = { color, bot }
 
+  const persist = () => {
+    const { color, bot } = current.current
+    saveLive({ pgn: game.current.pgn(), color, botLevel: bot.level })
+  }
+
+  const configureEngine = (b: Bot) =>
+    engine.current!.configure(
+      b.uciElo ? { UCI_LimitStrength: true, UCI_Elo: b.uciElo } : { UCI_LimitStrength: false, 'Skill Level': b.skill ?? 0 },
+    )
+
   useEffect(() => {
     engine.current = new Engine()
+    // ¿Había una partida a medias? La retomamos donde estaba.
+    const live = loadLive()
+    const liveBot = live && BOTS.find((b) => b.level === live.botLevel)
+    if (live && liveBot) {
+      try {
+        const g = new Chess()
+        g.loadPgn(live.pgn)
+        game.current = g
+        current.current = { color: live.color, bot: liveBot }
+        const last = g.history({ verbose: true }).at(-1)
+        /* eslint-disable react-hooks/set-state-in-effect -- restaurar el estado guardado al montar */
+        setBot(liveBot)
+        setColor(live.color)
+        setFen(g.fen())
+        setLastMove(last ? [last.from, last.to] : null)
+        setPhase('playing')
+        /* eslint-enable react-hooks/set-state-in-effect */
+        const t = token.current
+        configureEngine(liveBot).then(() => {
+          if (t === token.current && g.turn() !== live.color) botMove(live.color)
+        })
+      } catch {
+        saveLive(null)
+      }
+    }
     return () => {
       token.current++
       engine.current?.terminate()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const finish = (result: GameRecord['result'], reason: string) => {
     token.current++
     setThinking(false)
+    saveLive(null)
     const g = game.current
     const { color, bot } = current.current
     const s = getState()
@@ -105,7 +166,7 @@ export function Play({ onReview }: Props) {
     } catch {
       return
     }
-    checkEnd(myColor)
+    if (!checkEnd(myColor)) persist()
   }
 
   const start = async () => {
@@ -118,11 +179,9 @@ export function Play({ onReview }: Props) {
     setLastMove(null)
     setRecord(null)
     setPhase('playing')
-    await engine.current!.configure(
-      bot.uciElo
-        ? { UCI_LimitStrength: true, UCI_Elo: bot.uciElo }
-        : { UCI_LimitStrength: false, 'Skill Level': bot.skill ?? 0 },
-    )
+    current.current = { color: c, bot }
+    persist()
+    await configureEngine(bot)
     // Si mientras se configuraba el motor te has rendido o has empezado otra, no movemos.
     if (t !== token.current) return
     if (c === 'b') botMove(c)
@@ -138,7 +197,10 @@ export function Play({ onReview }: Props) {
     } catch {
       return false
     }
-    if (!checkEnd(color)) botMove(color)
+    if (!checkEnd(color)) {
+      persist()
+      botMove(color)
+    }
     return true
   }
 
@@ -221,11 +283,14 @@ export function Play({ onReview }: Props) {
         />
         <div className="player-tag">
           <span className="dot" data-color={color} /> Tú
+          {phase === 'playing' && !thinking && game.current.turn() === color && <span className="your-turn">te toca</span>}
         </div>
+        {phase === 'playing' && <MoveStrip moves={moves} empty={color === 'w' ? 'Empiezas tú.' : 'Empieza el bot.'} />}
       </div>
-      <aside className="play-side card">
+      <aside className={`play-side card ${phase === 'playing' ? 'is-playing' : ''}`}>
         {phase === 'over' && record ? (
           <div className="result">
+            <RevealParent />
             <p className="eyebrow">{record.reason}</p>
             <h2 className={`result-title ${record.result}`}>{resultText}</h2>
             <p className="muted">
@@ -244,7 +309,7 @@ export function Play({ onReview }: Props) {
           </div>
         ) : (
           <>
-            <p className="eyebrow">Jugadas</p>
+            <p className="eyebrow desktop-only">Jugadas</p>
             <ol className="move-list">
               {pairs.map(([w, b], i) => (
                 <li key={i}>
@@ -261,6 +326,28 @@ export function Play({ onReview }: Props) {
           </>
         )}
       </aside>
+    </div>
+  )
+}
+
+/** En el móvil: las últimas jugadas en una tira horizontal bajo el tablero. */
+function MoveStrip({ moves, empty }: { moves: string[]; empty: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.scrollTo({ left: ref.current.scrollWidth })
+  }, [moves.length])
+  return (
+    <div className="move-strip" ref={ref} aria-label="Jugadas">
+      {moves.length ? (
+        moves.map((m, i) => (
+          <span key={i}>
+            {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
+            {m}
+          </span>
+        ))
+      ) : (
+        <span>{empty}</span>
+      )}
     </div>
   )
 }

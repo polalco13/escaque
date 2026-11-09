@@ -57,6 +57,7 @@ function Off() {
             id="sync-code"
             className="input"
             placeholder="Código de sincronización"
+            enterKeyHint="go"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
