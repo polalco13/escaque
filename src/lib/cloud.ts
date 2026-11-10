@@ -1,7 +1,7 @@
 // Sincronización del progreso con la API del Worker (D1).
 // Sin cuentas: un código secreto aleatorio identifica tu progreso. Quien tenga el código, lo tiene.
 import { useSyncExternalStore } from 'react'
-import { mergeStates } from './merge'
+import { isOlderState, mergeStates } from './merge'
 import { totalXp } from './xp'
 import { getState, normalize, onLocalChange, replaceState, type State } from './store'
 
@@ -83,7 +83,7 @@ async function readRemote(r: Response) {
 
 /** Lo que importa para saber si hay que subir algo tras fusionar. */
 const fingerprint = (s: State) =>
-  [s.epoch, totalXp(s.days), s.rushBest, Object.keys(s.lessons).length, s.profileAt, s.repertoireAt, Object.values(s.cards).reduce((n, c) => n + c.reviews, 0), Object.values(s.endgames).reduce((n, e) => n + e.tries, 0), s.games.length, s.games.filter((g) => g.analysis).length, s.puzzles.length, s.history.length, s.friends.length, s.me.length, s.testDone].join('|')
+  [s.epoch, totalXp(s.days), s.rushBest, Object.keys(s.lessons).length, s.profileAt, s.repertoireAt, Object.values(s.cards).reduce((n, c) => n + c.reviews, 0), Object.values(s.endgames).reduce((n, e) => n + e.tries, 0), Object.keys(s.review).length, Object.values(s.review).reduce((n, c) => n + c.reviews, 0), s.games.length, s.games.filter((g) => g.analysis).length, s.puzzles.length, s.history.length, s.friends.length, s.me.length, s.testDone].join('|')
 
 /** Baja lo que hay en la nube, lo fusiona con lo local y sube el resultado si hace falta. */
 export async function syncNow() {
@@ -106,14 +106,16 @@ export async function syncNow() {
     if (stale()) return
     let base = remote ? m.version : 0
     if (remote && remote.version !== m.version) {
-      if (!m.dirty && !joining) {
+      // Si lo subió un dispositivo con una versión anterior de la app, le faltan campos (p. ej. el repaso
+      // de errores): sustituir sin más los borraría aquí, así que se fusiona.
+      if (!m.dirty && !joining && !isOlderState(getState(), remote.state)) {
         // Aquí no hay nada pendiente: lo de la nube es simplemente más nuevo.
         replaceState(remote.state)
       } else {
         const merged = mergeStates(getState(), remote.state, { join: joining })
         replaceState(merged)
         // Si la fusión aporta algo que la nube no tiene, hay que subirlo (y lo pendiente sigue pendiente).
-        if (fingerprint(merged) !== fingerprint(remote.state)) m.dirty = true
+        if (fingerprint(merged) !== fingerprint(normalize(remote.state))) m.dirty = true
       }
       m.version = base = remote.version
     }

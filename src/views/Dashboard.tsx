@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, CheckCircle2, Circle, Puzzle, Search, Swords, Target, Users } from 'lucide-react'
+import { BookOpen, CheckCircle2, ChevronRight, Circle, Puzzle, RotateCcw, Search, Swords, Target, Users } from 'lucide-react'
 import { confidence, suggestedBot, tierOf, TIERS } from '../lib/levels'
 import { estimate, isBotGame, isRatedBotGame, isToday, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
 import { PHASES, phaseErrors } from '../lib/analysis'
 import { todayQueue } from '../lib/openings'
 import { compareWith, PLATFORM_NAME } from '../lib/platforms'
 import { pct } from './Friends'
-import { isMotif, themeName } from '../lib/themes'
+import { themeName, themeStats } from '../lib/themes'
+import { dueReviews } from '../lib/review'
 import type { View } from '../App'
 import { SyncCard } from '../components/SyncCard'
 import { StreakCard } from '../components/StreakCard'
@@ -38,21 +39,6 @@ function useCountUp(target: number) {
     return () => cancelAnimationFrame(raf)
   }, [target])
   return v
-}
-
-function themeStats(s: State) {
-  const map = new Map<string, { n: number; ok: number }>()
-  for (const p of s.puzzles)
-    for (const t of p.themes.filter(isMotif)) {
-      const e = map.get(t) ?? { n: 0, ok: 0 }
-      e.n++
-      if (p.solved) e.ok++
-      map.set(t, e)
-    }
-  return [...map.entries()]
-    .filter(([, e]) => e.n >= 3)
-    .map(([t, e]) => ({ t, n: e.n, pct: e.ok / e.n }))
-    .sort((a, b) => a.pct - b.pct)
 }
 
 export function Dashboard({ go }: Props) {
@@ -95,7 +81,7 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   const botGames = s.games.filter(isRatedBotGame)
   const anyBotGame = s.games.filter(isBotGame)
   const gamesToday = anyBotGame.filter((g) => isToday(g.ts))
-  const themes = themeStats(s)
+  const themes = themeStats(s.puzzles)
   const weak = themes.slice(0, 3)
   const strong = themes.slice(-3).reverse().filter((t) => !weak.includes(t))
   // Las partidas con ayudas no cuentan: sus errores se deshicieron con el entrenador.
@@ -116,7 +102,20 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
 
   const oq = todayQueue(s.repertoire, s.cards)
   const openingsDue = oq.review.length
+  const reviewsDue = dueReviews(s.review).length
   const tasks = [
+    // Lo primero, lo que ya fallaste: es donde más se aprende.
+    ...(Object.keys(s.review).length
+      ? [
+          {
+            done: reviewsDue === 0,
+            label: 'Repasar tus errores',
+            meta: reviewsDue ? `${reviewsDue} por repasar` : 'al día',
+            icon: RotateCcw,
+            action: () => go({ name: 'puzzles', mode: 'review' }),
+          },
+        ]
+      : []),
     {
       done: puzzlesToday >= DAILY_PUZZLES,
       label: `${DAILY_PUZZLES} puzzles de táctica`,
@@ -248,7 +247,7 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
             <div>
               <h3>A mejorar</h3>
               {weak.map((t) => (
-                <ThemeBar key={t.t} {...t} />
+                <ThemeBar key={t.t} {...t} onPractice={() => go({ name: 'puzzles', mode: 'train', theme: t.t })} />
               ))}
             </div>
             <div>
@@ -266,9 +265,9 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   )
 }
 
-function ThemeBar({ t, n, pct }: { t: string; n: number; pct: number }) {
-  return (
-    <div className="theme-bar">
+function ThemeBar({ t, n, pct, onPractice }: { t: string; n: number; pct: number; onPractice?: () => void }) {
+  const row = (
+    <>
       <span>{themeName(t)}</span>
       <div className="bar">
         <span style={{ width: `${pct * 100}%` }} />
@@ -276,7 +275,14 @@ function ThemeBar({ t, n, pct }: { t: string; n: number; pct: number }) {
       <span className="muted">
         {Math.round(pct * 100)}% · {n}
       </span>
-    </div>
+    </>
+  )
+  if (!onPractice) return <div className="theme-bar">{row}</div>
+  return (
+    <button className="theme-bar theme-practice" onClick={onPractice} aria-label={`Practicar ${themeName(t)}`}>
+      {row}
+      <ChevronRight size={18} strokeWidth={1.5} />
+    </button>
   )
 }
 

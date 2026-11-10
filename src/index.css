@@ -2264,3 +2264,65 @@ select {
   font-size: 14px;
   color: var(--muted);
 }
+
+/* Táctica por tema: un tema flojo se puede practicar con un toque */
+.theme-practice {
+  grid-template-columns: 1fr 100px 72px 18px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-practice svg {
+  color: var(--accent);
+}
+
+.theme-practice:active {
+  background: var(--surface-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-practice:hover {
+    background: var(--surface-2);
+  }
+}
+
+.theme-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.theme-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface-2);
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+
+.theme-pick .muted {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-pick:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 900px) {
+  .theme-practice {
+    grid-template-columns: minmax(0, 1fr) 70px 64px 18px;
+  }
+}

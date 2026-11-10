@@ -7,6 +7,10 @@ export const DAILY_GOAL = 30
 export const XP = {
   puzzleSolved: 10,
   puzzleFailed: 2,
+  /** Resolverlo al reintentar, después de fallar o pedir pista. */
+  puzzleRetry: 3,
+  reviewSolved: 6,
+  reviewFailed: 2,
   gamePlayed: 15,
   gameWon: 15,
   gameDrawn: 5,

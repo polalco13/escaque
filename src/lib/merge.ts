@@ -51,6 +51,12 @@ function union<T>(a: T[], b: T[], key: (t: T) => string, pick: (x: T, y: T) => T
   return [...out.values()]
 }
 
+/**
+ * ¿Lo guardó una versión anterior de la app? (le falta algún campo que aquí sí existe).
+ * Sustituir lo local por un estado así borraría lo nuevo: hay que fusionar.
+ */
+export const isOlderState = (local: object, remote: object) => Object.keys(local).some((k) => !(k in remote))
+
 const lastActivity = (s: State) =>
   Math.max(
     0,
@@ -90,6 +96,7 @@ export function mergeStates(localIn: State, remoteIn: State, opts: { join?: bool
       history: after(loser.history),
       cards: afterRec(loser.cards),
       endgames: afterRec(loser.endgames),
+      review: afterRec(loser.review),
       // XP y lecciones del otro dispositivo desde el día del borrado (las de antes se borraron).
       days: Object.fromEntries(Object.entries(loser.days).filter(([k]) => k >= dayKey(winner.epochAt))),
       lessons: Object.fromEntries(Object.entries(loser.lessons).filter(([, ts]) => ts > winner.epochAt)),
@@ -110,6 +117,7 @@ export function mergeStates(localIn: State, remoteIn: State, opts: { join?: bool
     repertoireAt: Math.max(a.repertoireAt, b.repertoireAt),
     cards: newestByKey(a.cards, b.cards),
     endgames: mergeEndgames(a.endgames, b.endgames),
+    review: newestByKey(a.review, b.review),
     days: mergeDays(a.days, b.days),
     rushBest: Math.max(a.rushBest, b.rushBest),
     lessons: { ...b.lessons, ...a.lessons },

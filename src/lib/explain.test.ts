@@ -77,6 +77,66 @@ describe('explicaciones sin IA', () => {
     expect(e.text).toMatch(/Nxd5/)
   })
 
+  it('en un puzzle (sin destripar): explica por qué falla tu jugada sin decir cuál era la buena', () => {
+    const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
+    const e = explainMove({
+      fenBefore: fen,
+      playedUci: 'f1a6',
+      userColor: 'w',
+      best: { cp: 30, pv: ['g1f3', 'b8c6'] },
+      after: { cp: -300, pv: ['b8a6', 'd2d4'] },
+      hideBest: true,
+    })!
+    expect(e.motif).toBe('hanging')
+    expect(e.text).toMatch(/alfil/)
+    expect(e.text).not.toMatch(/Nf3/)
+  })
+
+  it('en un puzzle (sin destripar): si dejas escapar un mate, lo dice sin enseñar la jugada', () => {
+    // Mate del pasillo: Re8#. Jugar Kg2 no pierde nada, pero deja escapar el mate.
+    const fen = '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1'
+    const e = explainMove({
+      fenBefore: fen,
+      playedUci: 'g1h1',
+      userColor: 'w',
+      best: { cp: MATE - 1, pv: ['e1e8'] },
+      after: { cp: 500, pv: ['g7g6'] },
+      hideBest: true,
+    })!
+    expect(e.motif).toBe('missed')
+    expect(e.text).toMatch(/mate en 1/)
+    expect(e.text).not.toMatch(/Re8/)
+    expect(e.line).toBeUndefined()
+  })
+
+  it('en un puzzle (sin destripar): si podías ganar material, dice qué pieza pero no cómo', () => {
+    const fen = 'rnb1kbnr/pppp1ppp/8/4p1q1/4P3/3P4/PPP2PPP/RNBQKBNR w KQkq - 0 3'
+    const e = explainMove({
+      fenBefore: fen,
+      playedUci: 'a2a3',
+      userColor: 'w',
+      best: { cp: 900, pv: ['c1g5'] },
+      after: { cp: 0, pv: ['g5g6'] },
+      hideBest: true,
+    })!
+    expect(e.motif).toBe('missed')
+    expect(e.text).toMatch(/dama/)
+    expect(e.text).not.toMatch(/Bxg5/)
+  })
+
+  it('en un puzzle (sin destripar): si solo es una idea posicional, no hay nada que decir', () => {
+    const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
+    const e = explainMove({
+      fenBefore: fen,
+      playedUci: 'a2a3',
+      userColor: 'w',
+      best: { cp: 40, pv: ['g1f3'] },
+      after: { cp: -40, pv: ['g8f6'] },
+      hideBest: true,
+    })
+    expect(e).toBeNull()
+  })
+
   it('concuerda el género: «la dama… la captura»', () => {
     const fen = 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 2 3'
     const e = explainMove({

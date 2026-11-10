@@ -1,3 +1,5 @@
+import type { PuzzleAttempt } from './store'
+
 // Temas de los puzzles de Lichess en castellano. Los que no son un motivo táctico
 // (longitud, fase, ventaja) se ignoran al buscar tus puntos débiles.
 export const THEME_NAMES: Record<string, string> = {
@@ -58,3 +60,24 @@ const NOT_MOTIFS = new Set([
 export const themeName = (t: string) => THEME_NAMES[t] ?? t
 
 export const isMotif = (t: string) => !NOT_MOTIFS.has(t)
+
+/** Temas que se pueden practicar sueltos: los que más partidas deciden a nivel principiante, primero. */
+export const PRACTICE_THEMES = [
+  'hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'mateIn1', 'mateIn2', 'backRankMate', 'deflection', 'promotion',
+]
+
+/** Tu acierto en cada motivo táctico (con al menos tres intentos), del que peor llevas al que mejor. */
+export function themeStats(puzzles: PuzzleAttempt[]) {
+  const map = new Map<string, { n: number; ok: number }>()
+  for (const p of puzzles)
+    for (const t of p.themes.filter(isMotif)) {
+      const e = map.get(t) ?? { n: 0, ok: 0 }
+      e.n++
+      if (p.solved) e.ok++
+      map.set(t, e)
+    }
+  return [...map.entries()]
+    .filter(([, e]) => e.n >= 3)
+    .map(([t, e]) => ({ t, n: e.n, pct: e.ok / e.n }))
+    .sort((a, b) => a.pct - b.pct)
+}

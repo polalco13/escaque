@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Loader2, Search, Sparkles, Swords } from 'lucide-react'
 import { analyseGame } from '../lib/analysis'
+import { withAnalysis } from '../lib/review'
 import { Engine } from '../lib/engine'
 import { PLATFORM_NAME, SPEED_NAME, type Speed } from '../lib/platforms'
 import { getState, isBotGame, resetAll, update, useStore, type GameRecord } from '../lib/store'
@@ -52,7 +53,7 @@ export function Games({ go }: { go: (v: View) => void }) {
             setBatch({ done: i, total: queue.length, part: d / t }),
           )
           if (engine.current !== mine) return // has salido de la página
-          update((st) => ({ ...st, games: st.games.map((x) => (x.id === g.id ? { ...x, analysis: a } : x)) }))
+          update((st) => withAnalysis(st, g.id, a))
         } catch {
           skipped++ // PGN que no sabemos leer (p. ej. una posición inicial distinta): seguimos con la siguiente
         }

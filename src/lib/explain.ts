@@ -114,6 +114,8 @@ export function explainMove(i: {
   userColor: 'w' | 'b'
   best: Line
   after: Line
+  /** En un puzzle que aún puedes reintentar: explica por qué falla tu jugada sin decir cuál era la buena. */
+  hideBest?: boolean
 }): Explanation | null {
   const me = i.userColor
   const pov = me === 'w' ? 1 : -1
@@ -127,7 +129,7 @@ export function explainMove(i: {
   const bestSan = bestRun.moves[0]?.san ?? null
   const bestLine = sanLine(i.fenBefore, bestRun.moves)
   const same = !bestSan || bestSan === played.san
-  const better = same ? '' : ` Era mejor ${bestSan}.`
+  const better = same || i.hideBest ? '' : ` Era mejor ${bestSan}.`
 
   const base = material(start, me)
   const lossAfter = base - material(reply.c, me)
@@ -212,9 +214,17 @@ export function explainMove(i: {
   // 6. Oportunidad perdida: la mejor jugada daba mate o ganaba material que tú no ganaste.
   const mBest = mateIn(i.best.cp)
   if (mBest !== null && pov * i.best.cp > 0 && !same)
-    return { motif: 'missed', text: `Tenías mate en ${mBest}: ${bestLine}.`, rule: RULES.missed, line: bestLine }
+    return i.hideBest
+      ? { motif: 'missed', text: `Tu jugada no pierde nada, pero dejas escapar un mate en ${mBest}.`, rule: RULES.missed }
+      : { motif: 'missed', text: `Tenías mate en ${mBest}: ${bestLine}.`, rule: RULES.missed, line: bestLine }
   if (gainBest >= 2 && rel >= 2 && !same) {
     const won = netPiece(start, bestRun.c, me, 'won')
+    if (i.hideBest)
+      return {
+        motif: 'missed',
+        text: `Tu jugada no pierde nada, pero podías ganar ${won ? piece(won) : `${gainBest} puntos de material`}.`,
+        rule: RULES.missed,
+      }
     return {
       motif: 'missed',
       text: `Podías ganar ${won ? piece(won) : `${gainBest} puntos de material`} con ${bestSan}${bestRun.moves.length > 1 ? ` (${bestLine})` : ''}.`,
@@ -225,7 +235,8 @@ export function explainMove(i: {
 
   // 7. Sin material en juego: la idea de la mejor jugada (si de verdad es mejor).
   const drop = Math.round(winPct(pov * i.best.cp) - winPct(pov * i.after.cp))
-  if (same || drop < 2) return null
+  // Sin la jugada buena no queda nada que contar: la idea es precisamente esa jugada.
+  if (same || drop < 2 || i.hideBest) return null
   const opening = start.moveNumber() <= 12
   const intro =
     lossAfter >= 1
@@ -267,6 +278,7 @@ export async function explainWithEngine(
   /** La mejor jugada que ya ha visto el usuario: la explicación usa esa misma (y no otra igual de buena). */
   knownBest?: string | null,
   timeoutMs?: number,
+  hideBest?: boolean,
 ) {
   const opts = { skip: stale, timeoutMs }
   const best = await engine.search(fenBefore, knownBest ? `depth 14 searchmoves ${knownBest}` : 'depth 14', opts)
@@ -275,5 +287,5 @@ export async function explainWithEngine(
   c.move(toMove(playedUci))
   const after = c.isGameOver() ? { cp: 0, pv: [] } : await engine.search(c.fen(), 'depth 14', opts)
   if ('skipped' in after && after.skipped) return undefined
-  return explainMove({ fenBefore, playedUci, userColor, best, after })
+  return explainMove({ fenBefore, playedUci, userColor, best, after, hideBest })
 }

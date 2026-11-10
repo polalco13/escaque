@@ -6,7 +6,14 @@ import { fig } from '../lib/notation'
 import { termsIn } from '../lib/learn'
 import { RevealParent } from './Reveal'
 
-type Props = { fenBefore: string; uci: string; userColor: 'w' | 'b'; bestUci?: string | null }
+type Props = {
+  fenBefore: string
+  uci: string
+  userColor: 'w' | 'b'
+  bestUci?: string | null
+  /** En un puzzle que aún puedes reintentar: no decir cuál era la jugada buena. */
+  hideBest?: boolean
+}
 
 /** Tiempo máximo de cada búsqueda, contado desde que empieza (no desde que se pidió). */
 const SEARCH_TIMEOUT_MS = 15_000
@@ -26,7 +33,7 @@ function compute(key: string, p: Props): Promise<void> {
   shared ??= new Engine()
   const engine = shared
   const stale = () => (wanted.get(key) ?? 0) === 0
-  const job = explainWithEngine(engine, p.fenBefore, p.uci, p.userColor, stale, p.bestUci, SEARCH_TIMEOUT_MS)
+  const job = explainWithEngine(engine, p.fenBefore, p.uci, p.userColor, stale, p.bestUci, SEARCH_TIMEOUT_MS, p.hideBest)
     .then((e) => {
       if (e !== undefined) cache.set(key, e)
     })
@@ -45,7 +52,7 @@ function compute(key: string, p: Props): Promise<void> {
 
 /** Por qué una jugada es un error, calculado con Stockfish en tu dispositivo (sin IA ni conexión). */
 export function Explain(props: Props) {
-  const key = `${props.fenBefore}|${props.uci}|${props.bestUci ?? ''}`
+  const key = `${props.fenBefore}|${props.uci}|${props.bestUci ?? ''}|${props.hideBest ? 'h' : ''}`
   const [, rerender] = useState(0)
 
   useEffect(() => {

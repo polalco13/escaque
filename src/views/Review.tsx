@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { Board } from '../components/Board'
 import { Explain } from '../components/Explain'
 import { Engine } from '../lib/engine'
 import { analyseGame, phaseOf, TAG_LABEL, winPct, type Analysis, type Tag } from '../lib/analysis'
 import { isBotGame, update, useStore } from '../lib/store'
 import { fig } from '../lib/notation'
+import { gameCardKeys, withAnalysis } from '../lib/review'
 
-type Props = { gameId: string; onBack: () => void }
+type Props = { gameId: string; onBack: () => void; onPractice: () => void }
 
 const TAG_COLOR: Record<Tag, string> = { inaccuracy: 'var(--info)', mistake: 'var(--warn)', blunder: 'var(--bad)' }
 
-export function Review({ gameId, onBack }: Props) {
+export function Review({ gameId, onBack, onPractice }: Props) {
   const s = useStore()
   const game = s.games.find((g) => g.id === gameId)
   const [progress, setProgress] = useState(0)
@@ -38,7 +39,7 @@ export function Review({ gameId, onBack }: Props) {
     analyseGame(game.pgn, game.color, engine, (d, t) => alive && setProgress(d / t)).then((a: Analysis) => {
       engine.terminate()
       if (!alive) return
-      update((st) => ({ ...st, games: st.games.map((g) => (g.id === gameId ? { ...g, analysis: a } : g)) }))
+      update((st) => withAnalysis(st, gameId, a))
       const firstBad = a.moves.findIndex((m) => m.color === game.color && m.tag === 'blunder')
       setCursor(Math.max(0, firstBad))
     })
@@ -80,6 +81,8 @@ export function Review({ gameId, onBack }: Props) {
   }
 
   const move = analysis.moves[cursor]
+  /** Tus errores de esta partida que están en el repaso: se pueden volver a jugar. */
+  const practice = gameCardKeys(s.review, gameId).length
   const arrows = move
     ? [
         { startSquare: move.uci.slice(0, 2), endSquare: move.uci.slice(2, 4), color: move.tag ? 'rgba(228,107,93,.85)' : 'rgba(232,179,75,.85)' },
@@ -210,6 +213,11 @@ export function Review({ gameId, onBack }: Props) {
             </ul>
           ) : (
             <p className="muted">Ningún error claro. Partida muy limpia.</p>
+          )}
+          {practice > 0 && (
+            <button className="btn primary" onClick={onPractice}>
+              <RotateCcw size={18} strokeWidth={1.5} /> Practicar {practice === 1 ? 'tu error' : `tus ${practice} errores`}
+            </button>
           )}
         </aside>
       </div>

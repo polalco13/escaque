@@ -14,10 +14,12 @@ export const loadBank = () =>
       throw e
     }))
 
-/** Un puzzle cercano a un rating, entre los 25 más cercanos que no hayas visto. */
-export function pick(all: Puzzle[], target: number, seen: Set<string>) {
-  const pool = all.filter((p) => !seen.has(p.id))
-  const list = pool.length ? pool : all
+/** Un puzzle cercano a un rating, entre los 25 más cercanos que no hayas visto (de un tema, si se pide). */
+export function pick(all: Puzzle[], target: number, seen: Set<string>, theme?: string) {
+  const themed = theme ? all.filter((p) => p.themes.includes(theme)) : all
+  const base = themed.length ? themed : all
+  const pool = base.filter((p) => !seen.has(p.id))
+  const list = pool.length ? pool : base
   const closest = [...list].sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target)).slice(0, 25)
   return closest[Math.floor(Math.random() * closest.length)]
 }

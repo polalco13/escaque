@@ -1,7 +1,9 @@
-import { BookOpen, ChevronRight, Crown, GraduationCap, Puzzle, Zap } from 'lucide-react'
+import { BookOpen, ChevronRight, Crown, GraduationCap, Puzzle, RotateCcw, Zap } from 'lucide-react'
 import { ENDGAMES } from '../lib/endgames'
 import { todayQueue } from '../lib/openings'
 import { isToday, useStore } from '../lib/store'
+import { dueReviews } from '../lib/review'
+import { PRACTICE_THEMES, themeName, themeStats } from '../lib/themes'
 import type { View } from '../App'
 
 export function Train({ go }: { go: (v: View) => void }) {
@@ -9,6 +11,11 @@ export function Train({ go }: { go: (v: View) => void }) {
   const puzzlesToday = s.puzzles.filter((p) => isToday(p.ts)).length
   const q = todayQueue(s.repertoire, s.cards)
   const solved = ENDGAMES.filter((e) => s.endgames[e.id]?.solved).length
+
+  const reviewsDue = dueReviews(s.review).length
+  const stats = new Map(themeStats(s.puzzles).map((t) => [t.t, t.pct]))
+  // Los temas que peor llevas, primero; los que aún no has tocado, detrás.
+  const picks = [...PRACTICE_THEMES].sort((a, b) => (stats.get(a) ?? 2) - (stats.get(b) ?? 2))
 
   const learned = ['board', 'pieces', 'notation', 'mate', 'glossary'].filter((id) => s.lessons[id]).length
   const items = [
@@ -25,6 +32,13 @@ export function Train({ go }: { go: (v: View) => void }) {
       text: 'Puzzles a tu nivel. Es lo que más rápido sube el Elo al principio.',
       meta: s.testDone ? `${Math.round(s.puzzle.r)} · hoy ${puzzlesToday}` : 'Haz el test',
       go: () => go({ name: 'puzzles', mode: s.testDone ? 'train' : 'test' }),
+    },
+    {
+      icon: RotateCcw,
+      title: 'Tus errores',
+      text: 'Los puzzles que fallaste y los errores de tus partidas, otra vez, hasta que te salgan solos.',
+      meta: reviewsDue ? `${reviewsDue} por repasar` : Object.keys(s.review).length ? 'Al día' : 'Vacío',
+      go: () => go({ name: 'puzzles', mode: 'review' }),
     },
     {
       icon: Zap,
@@ -81,6 +95,20 @@ export function Train({ go }: { go: (v: View) => void }) {
           </li>
         ))}
       </ul>
+      {s.testDone && (
+        <section className="card stack">
+          <p className="eyebrow">Táctica por tema</p>
+          <p className="muted">Elige qué quieres practicar. No cambia tu rating: saber qué buscar es una ayuda.</p>
+          <div className="theme-picks">
+            {picks.map((t) => (
+              <button key={t} className="theme-pick" onClick={() => go({ name: 'puzzles', mode: 'train', theme: t })}>
+                {themeName(t)}
+                {stats.has(t) && <span className="muted">{Math.round(stats.get(t)! * 100)}%</span>}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

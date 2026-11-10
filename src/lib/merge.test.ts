@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeStates } from './merge'
+import { isOlderState, mergeStates } from './merge'
 import { newRating } from './rating'
 import type { GameRecord, State } from './store'
 
@@ -23,6 +23,7 @@ const base = (over: Partial<State> = {}): State => ({
   days: {},
   rushBest: 0,
   lessons: {},
+  review: {},
   ...over,
 })
 
@@ -122,6 +123,19 @@ describe('fusión de progreso entre dispositivos', () => {
     expect(m.endgames.e.solved).toBe(true)
   })
 
+  it('repaso de errores: en cada tarjeta gana lo más reciente y un borrado se lleva las de antes', () => {
+    const card = (box: number, last: number) => ({ box, due: last, reviews: box, lapses: 1, last })
+    const a = base({ review: { 'p:x': card(0, 10), 'p:y': card(2, 30) } })
+    const b = base({ review: { 'p:x': card(1, 20), 'g:g1:7': { ...card(0, 5), pos: { fen: 'f', best: 'e2e4', played: 'a2a3', cp: 0 } } } })
+    const m = mergeStates(a, b)
+    expect(m.review['p:x'].box).toBe(1)
+    expect(m.review['g:g1:7'].pos?.best).toBe('e2e4')
+    expect(Object.keys(m.review).sort()).toEqual(['g:g1:7', 'p:x', 'p:y'])
+
+    const borrado = base({ epoch: 'nuevo', epochAt: 25 })
+    expect(Object.keys(mergeStates(borrado, a).review)).toEqual(['p:y'])
+  })
+
   it('un final superado no se deshace al fusionar con un intento fallido más nuevo', () => {
     const movil = base({ endgames: { lucena: { solved: true, best: 12, tries: 3, last: 5 } } })
     const portatil = base({ endgames: { lucena: { solved: false, tries: 1, last: 9 } } })
@@ -139,6 +153,18 @@ describe('fusión de progreso entre dispositivos', () => {
     expect(m.games).toHaveLength(1)
     expect(Object.keys(m.cards)).toEqual(['x'])
     expect(m.repertoire).toEqual([])
+  })
+
+  it('reconoce un estado guardado por una versión anterior (para fusionarlo en vez de sustituir) y conserva el repaso', () => {
+    const card = { box: 2, due: 0, reviews: 2, lapses: 1, last: 9 }
+    const local = base({ review: { 'p:x': card } })
+    const antiguo = { ...base({ puzzles: [{ id: 'p1', rating: 900, solved: true, themes: [], ts: 50 }] }) } as Partial<State>
+    delete antiguo.review
+    expect(isOlderState(local, antiguo)).toBe(true)
+    expect(isOlderState(local, base())).toBe(false)
+    const m = mergeStates(local, antiguo as State)
+    expect(m.review['p:x']).toEqual(card)
+    expect(m.puzzles).toHaveLength(1)
   })
 
   it('el repertorio elegido sale del lado que lo cambió por última vez', () => {

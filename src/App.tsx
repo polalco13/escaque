@@ -18,7 +18,7 @@ import { XpToast } from './components/XpToast'
 export type View =
   | { name: 'home' }
   | { name: 'play' }
-  | { name: 'puzzles'; mode: 'test' | 'train' }
+  | { name: 'puzzles'; mode: 'test' | 'train' | 'review'; theme?: string; gameId?: string }
   | { name: 'review'; gameId: string }
   | { name: 'games' }
   | { name: 'friends' }
@@ -87,8 +87,23 @@ export default function App() {
       <main className="main">
         {view.name === 'home' && <Dashboard go={go} />}
         {view.name === 'play' && <Play onReview={(gameId) => go({ name: 'review', gameId })} />}
-        {view.name === 'puzzles' && <Puzzles key={view.mode} mode={view.mode} onHome={() => go({ name: 'home' })} />}
-        {view.name === 'review' && <Review gameId={view.gameId} onBack={() => go({ name: 'games' })} />}
+        {view.name === 'puzzles' && (
+          <Puzzles
+            key={`${view.mode}:${view.theme ?? ''}:${view.gameId ?? ''}`}
+            mode={view.mode}
+            theme={view.theme}
+            gameId={view.gameId}
+            onHome={() => go({ name: 'home' })}
+            onBack={() => go(view.gameId ? { name: 'review', gameId: view.gameId } : { name: 'train' })}
+          />
+        )}
+        {view.name === 'review' && (
+          <Review
+            gameId={view.gameId}
+            onBack={() => go({ name: 'games' })}
+            onPractice={() => go({ name: 'puzzles', mode: 'review', gameId: view.gameId })}
+          />
+        )}
         {view.name === 'games' && <Games go={go} />}
         {view.name === 'friends' && <Friends go={go} />}
         {view.name === 'train' && <Train go={go} />}

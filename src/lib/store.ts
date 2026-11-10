@@ -3,6 +3,7 @@ import { combine, newRating, type Rating } from './rating'
 import type { Analysis } from './analysis'
 import { mainRating, type Account, type Platform, type Profile } from './platforms'
 import type { Card } from './openings'
+import { backfill, type Reviews } from './review'
 
 export type PuzzleAttempt = { id: string; rating: number; solved: boolean; themes: string[]; ts: number }
 
@@ -63,6 +64,8 @@ export type State = {
   rushBest: number
   /** Lecciones de «Aprende» completadas (cuándo). */
   lessons: Record<string, number>
+  /** Repaso de errores: puzzles fallados y errores de tus partidas, con repaso espaciado. */
+  review: Reviews
 }
 
 export const TEST_LENGTH = 15
@@ -88,12 +91,14 @@ const initial = (): State => ({
   days: {},
   rushBest: 0,
   lessons: {},
+  review: {},
 })
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initial(), ...JSON.parse(raw) }
+    // Lo que ya habías fallado antes de existir el repaso entra en él (no hace nada si ya está).
+    if (raw) return backfill({ ...initial(), ...JSON.parse(raw) })
   } catch {
     /* sin almacenamiento: empezamos de cero */
   }
