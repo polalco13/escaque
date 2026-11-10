@@ -2326,3 +2326,132 @@ select {
     grid-template-columns: minmax(0, 1fr) 70px 64px 18px;
   }
 }
+
+/* Modo foco: pantallas con tablero sin pestañas, con una barra arriba para volver */
+.focus-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  margin-bottom: 8px;
+}
+
+.focus-back {
+  border: 0;
+  background: none;
+  margin-left: -10px;
+  color: var(--text);
+  touch-action: manipulation;
+}
+
+.focus-back:active {
+  background: var(--surface-2);
+}
+
+.focus-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* La barra ya tiene «volver»: fuera el de la cabecera de las lecciones */
+.app.is-focus .play-side .back {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .app.is-focus .nav {
+    display: none;
+  }
+
+  .app.is-focus .main {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    padding-top: 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .focus-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 -16px 4px;
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+    min-height: calc(48px + env(safe-area-inset-top, 0px));
+    background: rgba(14, 17, 15, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+
+/* En vertical: el tablero en medio y las acciones abajo, donde llega el pulgar */
+@media (max-width: 900px) and (orientation: portrait) {
+  .app.is-focus .play {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  /* Que la tira de jugadas se desplace por dentro en vez de ensanchar la columna */
+  .app.is-focus .play-board {
+    width: 100%;
+  }
+
+  .app.is-focus .move-strip {
+    min-width: 0;
+  }
+
+  .app.is-focus .play-board {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .app.is-focus .play-side {
+    position: static;
+  }
+}
+
+/* Material: las piezas de más de cada jugador y la ventaja en puntos */
+.captured {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.captured-pieces {
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: -0.18em;
+}
+
+.captured-diff {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Rendirse» pidiendo confirmación */
+.btn.danger-solid {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #1d0c0a;
+  font-weight: 600;
+}
+
+/* Lo que se desplaza solo hasta verse no debe quedar bajo la barra de arriba del modo foco */
+@media (max-width: 900px) {
+  .app.is-focus .result,
+  .app.is-focus .error,
+  .app.is-focus .lesson {
+    scroll-margin-top: calc(60px + env(safe-area-inset-top, 0px));
+  }
+}

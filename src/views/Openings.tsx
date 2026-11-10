@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, ArrowRight, BookOpen, Check, Lightbulb, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import {
   DEFAULT_REPERTOIRE,
@@ -273,6 +274,7 @@ function LineDrill({
 
   return (
     <div className="play">
+      <Focus title={line.name} onBack={onExit} />
       <div className="play-board">
         <div className="test-progress">
           <span>

@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import { ArrowLeft, ArrowRight, Check, Eye, LayoutDashboard, Lightbulb, Loader2, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
 import { Explain } from '../components/Explain'
+import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { uciToSan } from '../lib/analysis'
 import { Engine } from '../lib/engine'
@@ -401,6 +402,7 @@ export function Puzzles({ mode, theme, gameId, onHome, onBack }: Props) {
 
   return (
     <div className="play">
+      <Focus title={eyebrow} onBack={onBack} />
       <div className="play-board">
         {mode === 'test' && (
           <div className="test-progress">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, Check, Play, RotateCcw, Timer, Trophy, X, Zap } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { loadBank, pick, type Puzzle } from '../lib/puzzleBank'
 import { getState, update, useStore } from '../lib/store'
@@ -213,6 +214,8 @@ export function Rush({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="play">
+      {/* Volver a mitad de una tanda la termina (con su resultado y su récord), no la tira. */}
+      <Focus title="Puzzle Rush" onBack={end} />
       <div className="play-board">
         <div className="rush-bar">
           <span className={`rush-time ${left <= 20 ? 'low' : ''}`}>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, ArrowRight, BookA, Check, Crosshair, Footprints, Grid3x3, RotateCcw, Star, Swords, Timer, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { GLOSSARY, NOTATION_HELP, PIECE_LESSONS } from '../lib/learn'
 import { fig } from '../lib/notation'
@@ -157,6 +158,7 @@ function BoardQuiz({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="play">
+      <Focus title="El tablero" onBack={onBack} />
       <div className="play-board">
         <Board
           fen={KINGS}
@@ -263,6 +265,7 @@ function PieceLessons({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="play">
+      <Focus title="Las piezas" onBack={onBack} />
       <div className="play-board">
         <div className="test-progress">
           <span>
@@ -356,6 +359,7 @@ function NotationQuiz({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="play">
+      <Focus title="Leer jugadas" onBack={onBack} />
       <div className="play-board">
         <Board
           fen={step.fen}
@@ -478,6 +482,7 @@ function MateInOne({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="play">
+      <Focus title="Jaque mate" onBack={onBack} />
       <div className="play-board">
         <Board fen={fen} orientation={orientation} onMove={onMove} interactive={state === 'playing'} lastMove={lastMove} />
       </div>

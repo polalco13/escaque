@@ -196,7 +196,8 @@ export function startSync() {
   const fromLink = () => {
     const m = location.hash.match(/^#sync=([A-Za-z0-9_-]{22,64})$/)
     if (!m) return false
-    history.replaceState(null, '', location.pathname + location.search)
+    // Se conserva el estado de la navegación (pantalla actual) al limpiar el enlace.
+    history.replaceState(history.state, '', location.pathname + location.search)
     enableSync(m[1])
     return true
   }

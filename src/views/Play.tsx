@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { AlertTriangle, Eye, Flag, Lightbulb, Loader2, RotateCcw, Search, Swords, Undo2 } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Focus } from '../components/Focus'
+import { materialOf } from '../lib/material'
 import { Explain } from '../components/Explain'
 import { RevealParent } from '../components/Reveal'
 import { uciToSan, winPct } from '../lib/analysis'
@@ -12,7 +14,7 @@ import { estimate, getState, isRatedBotGame, update, useStore, type GameRecord }
 import { fig } from '../lib/notation'
 import { addXp, XP } from '../lib/xp'
 
-type Props = { onReview: (id: string) => void }
+type Props = { onReview: (id: string) => void; onBack: () => void }
 type ColorChoice = 'w' | 'b' | 'random'
 
 // La partida en curso se guarda para retomarla si sales de la pantalla o se cierra la app
@@ -51,7 +53,7 @@ type Hint = {
 }
 type Warning = { san: string; uci: string; fenBefore: string; loss: number; bestUci: string | null; bestSan: string | null }
 
-export function Play({ onReview }: Props) {
+export function Play({ onReview, onBack }: Props) {
   const s = useStore()
   const est = estimate(s)
   const suggestion = suggestedBot(est?.r)
@@ -68,6 +70,13 @@ export function Play({ onReview }: Props) {
   const [hint, setHint] = useState<Hint | null>(null)
   const [hintBusy, setHintBusy] = useState(false)
   const [warning, setWarning] = useState<Warning | null>(null)
+  /** Primer toque en «Rendirse»: hay que tocar otra vez para confirmar (un dedo mal puesto no pierde la partida). */
+  const [confirmResign, setConfirmResign] = useState(false)
+  useEffect(() => {
+    if (!confirmResign) return
+    const t = setTimeout(() => setConfirmResign(false), 3000)
+    return () => clearTimeout(t)
+  }, [confirmResign])
   /** Ayuda pedida en una partida puntuada: esperamos a que confirmes. */
   const [pendingAid, setPendingAid] = useState<'hint' | 'threat' | null>(null)
   const [record, setRecord] = useState<GameRecord | null>(null)
@@ -470,12 +479,16 @@ export function Play({ onReview }: Props) {
     : ''
   const myTurn = phase === 'playing' && !thinking && !checking && !warning && game.current.turn() === color
   const activeHint = hint && hint.fen === fen ? hint : null
+  const material = materialOf(fen)
+  const botColor = color === 'w' ? 'b' : 'w'
 
   return (
     <div className="play">
+      <Focus title={`Bot nivel ${bot.level} · ≈${bot.elo}`} onBack={onBack} />
       <div className="play-board">
         <div className="player-tag">
-          <span className="dot" data-color={color === 'w' ? 'b' : 'w'} /> Bot nivel {bot.level} · ≈{bot.elo}
+          <span className="dot" data-color={botColor} /> Bot nivel {bot.level}
+          <Captured pieces={material[botColor]} diff={botColor === 'w' ? material.diff : -material.diff} color={color} />
           {thinking && (
             <span className="thinking">
               <Loader2 size={16} strokeWidth={1.5} className="spin" /> pensando
@@ -504,6 +517,7 @@ export function Play({ onReview }: Props) {
         />
         <div className="player-tag">
           <span className="dot" data-color={color} /> Tú
+          <Captured pieces={material[color]} diff={color === 'w' ? material.diff : -material.diff} color={botColor} />
           {assisted && phase === 'playing' && <span className="chip aid-chip">con ayudas</span>}
           {myTurn && <span className="your-turn">te toca</span>}
         </div>
@@ -598,8 +612,15 @@ export function Play({ onReview }: Props) {
               <button className="btn" onClick={askThreat} disabled={!myTurn || hintBusy}>
                 <Eye size={18} strokeWidth={1.5} /> ¿Qué amenaza?
               </button>
-              <button className="btn ghost" onClick={() => finish('loss', 'Abandono')}>
-                <Flag size={18} strokeWidth={1.5} /> Rendirse
+              <button
+                className={`btn ${confirmResign ? 'danger-solid' : 'ghost'}`}
+                onClick={() => {
+                  if (!confirmResign) return setConfirmResign(true)
+                  setConfirmResign(false)
+                  finish('loss', 'Abandono')
+                }}
+              >
+                <Flag size={18} strokeWidth={1.5} /> {confirmResign ? '¿Seguro? Toca otra vez' : 'Rendirse'}
               </button>
             </div>
             {!assisted && <p className="fine desktop-only">Pedir una pista hace que la partida deje de contar para el Elo.</p>}
@@ -629,5 +650,23 @@ function MoveStrip({ moves, empty }: { moves: string[]; empty: string }) {
         <span>{empty}</span>
       )}
     </div>
+  )
+}
+
+// Silueta para las blancas y relleno para las negras, como en el tablero.
+const GLYPH: Record<'w' | 'b', Record<string, string>> = {
+  w: { p: '♙', n: '♘', b: '♗', r: '♖', q: '♕' },
+  b: { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' },
+}
+
+/** Piezas de más que tiene un jugador (las del rival que ha ganado en neto, de color `color`) y la ventaja en puntos. */
+function Captured({ pieces, diff, color }: { pieces: string[]; diff: number; color: 'w' | 'b' }) {
+  if (!pieces.length && diff <= 0) return null
+  return (
+    <span className="captured" data-color={color} aria-label={diff > 0 ? `${diff} puntos de ventaja` : undefined}>
+      {/* U+FE0E: que iOS no dibuje el peón como emoji */}
+      <span className="captured-pieces">{pieces.map((p) => GLYPH[color][p] + '\uFE0E').join('')}</span>
+      {diff > 0 && <span className="captured-diff">+{diff}</span>}
+    </span>
   )
 }
