@@ -1,20 +1,19 @@
-import { useEffect, useState } from 'react'
-import { BookOpen, CheckCircle2, ChevronRight, Circle, Puzzle, RotateCcw, Search, Swords, Target, Users } from 'lucide-react'
-import { confidence, suggestedBot, tierOf, TIERS } from '../lib/levels'
-import { estimate, isBotGame, isRatedBotGame, isToday, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, Flame, Puzzle, RotateCcw, Search, Settings, Swords, Target, Users } from 'lucide-react'
+import { confidence, tierOf } from '../lib/levels'
+import { estimate, isRatedBotGame, lichessRating, TEST_LENGTH, useStore, type State } from '../lib/store'
 import { PHASES, phaseErrors } from '../lib/analysis'
-import { todayQueue } from '../lib/openings'
 import { compareWith, PLATFORM_NAME } from '../lib/platforms'
 import { pct } from './Friends'
 import { themeName, themeStats } from '../lib/themes'
-import { dueReviews } from '../lib/review'
+import { DAILY_PUZZLES, todaySession, type Step } from '../lib/session'
+import { DAILY_GOAL, dayKey, dayXp, streakOf } from '../lib/xp'
 import type { View } from '../App'
 import { SyncCard } from '../components/SyncCard'
 import { StreakCard } from '../components/StreakCard'
 
 type Props = { go: (v: View) => void }
 
-const DAILY_PUZZLES = 10
 
 // La cifra se anima solo la primera vez que abres el inicio en la sesión (no en cada visita).
 let countedUp = false
@@ -71,16 +70,32 @@ export function Dashboard({ go }: Props) {
   return <Panel s={s} est={est} go={go} />
 }
 
+const STEP_ICON = { review: RotateCcw, puzzles: Puzzle, openings: BookOpen, game: Swords, analyse: Search } as const
+
+/** Texto del botón principal según el paso que toca. */
+function nextLabel(step: Step) {
+  switch (step.id) {
+    case 'review':
+      return `Repasar ${step.left} ${step.left === 1 ? 'error' : 'errores'}`
+    case 'puzzles':
+      return step.left === DAILY_PUZZLES ? 'Empezar con los puzzles' : `Seguir · ${step.left} ${step.left === 1 ? 'puzzle más' : 'puzzles más'}`
+    case 'openings':
+      return step.label.startsWith('Elegir') ? 'Elegir mis aperturas' : 'Repasar aperturas'
+    case 'game':
+      return 'Jugar la partida'
+    case 'analyse':
+      return 'Revisar la partida'
+  }
+}
+
 function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (v: View) => void }) {
   const r = Math.round(est.r)
   const shown = useCountUp(r)
   const { tier, next, progress } = tierOf(r)
-  const bot = suggestedBot(est.r)
-  const puzzlesToday = s.puzzles.filter((p) => isToday(p.ts)).length
-  const lastGame = s.games.reduce<State['games'][number] | undefined>((a, g) => (!a || g.ts > a.ts ? g : a), undefined)
+  const streak = streakOf(s.days)
+  const todayXp = dayXp(s.days[dayKey()])
+  const session = todaySession(s, est.r)
   const botGames = s.games.filter(isRatedBotGame)
-  const anyBotGame = s.games.filter(isBotGame)
-  const gamesToday = anyBotGame.filter((g) => isToday(g.ts))
   const themes = themeStats(s.puzzles)
   const weak = themes.slice(0, 3)
   const strong = themes.slice(-3).reverse().filter((t) => !weak.includes(t))
@@ -100,122 +115,99 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
   ].filter(Boolean)
   const solvedPct = s.puzzles.length ? s.puzzles.filter((p) => p.solved).length / s.puzzles.length : 0
 
-  const oq = todayQueue(s.repertoire, s.cards)
-  const openingsDue = oq.review.length
-  const reviewsDue = dueReviews(s.review).length
-  const tasks = [
-    // Lo primero, lo que ya fallaste: es donde más se aprende.
-    ...(Object.keys(s.review).length
-      ? [
-          {
-            done: reviewsDue === 0,
-            label: 'Repasar tus errores',
-            meta: reviewsDue ? `${reviewsDue} por repasar` : 'al día',
-            icon: RotateCcw,
-            action: () => go({ name: 'puzzles', mode: 'review' }),
-          },
-        ]
-      : []),
-    {
-      done: puzzlesToday >= DAILY_PUZZLES,
-      label: `${DAILY_PUZZLES} puzzles de táctica`,
-      meta: `${Math.min(puzzlesToday, DAILY_PUZZLES)}/${DAILY_PUZZLES}`,
-      icon: Puzzle,
-      action: () => go({ name: 'puzzles', mode: 'train' }),
-    },
-    {
-      done: gamesToday.length > 0,
-      label: `Una partida contra el nivel ${bot.level}`,
-      meta: `≈${bot.elo}`,
-      icon: Swords,
-      action: () => go({ name: 'play' }),
-    },
-    {
-      done: s.repertoire.length > 0 && openingsDue === 0,
-      label: s.repertoire.length ? 'Repasar tus aperturas' : 'Elegir tu repertorio de aperturas',
-      meta: s.repertoire.length ? (openingsDue ? `${openingsDue} por repasar` : oq.fresh.length ? `${oq.fresh.length} nuevas` : 'al día') : '',
-      icon: BookOpen,
-      action: () => go({ name: 'openings' }),
-    },
-    {
-      done: !!lastGame?.analysis,
-      label: 'Revisar tu última partida',
-      meta: lastGame ? '' : 'sin partidas',
-      icon: Search,
-      action: () => lastGame && go({ name: 'review', gameId: lastGame.id }),
-    },
-  ]
-
   return (
-    <div className="page">
-      <StreakCard s={s} />
+    <div className="page home">
+      <header className="home-top">
+        <span className={`streak-chip ${streak.today ? 'lit' : ''}`} title="Días seguidos cumpliendo el objetivo">
+          <Flame size={18} strokeWidth={1.5} /> {streak.days} {streak.days === 1 ? 'día' : 'días'}
+        </span>
+        <span className="xp-chip" title={`Objetivo de hoy: ${DAILY_GOAL} XP`}>
+          <span className="xp-ring" style={{ '--p': Math.min(1, todayXp / DAILY_GOAL) } as CSSProperties} aria-hidden="true" />
+          {Math.min(todayXp, DAILY_GOAL)}/{DAILY_GOAL} XP
+        </span>
+        <button className="icon-btn subtle home-settings" aria-label="Ajustes" onClick={() => go({ name: 'settings' })}>
+          <Settings size={20} strokeWidth={1.5} />
+        </button>
+      </header>
 
-      <section className="hero card">
-        <div className="hero-main">
-          <p className="eyebrow">Tu nivel ahora</p>
-          <p className="hero-number" aria-label={`Elo estimado ${r}`}>
-            {shown}
-          </p>
-          <p className="hero-tier">{tier.name}</p>
-          <p className="fine">
-            Elo estimado ± {Math.round(est.rd * 2)} · seguridad {confidence(est.rd)}
-          </p>
-          <p className="fine">Combina {sources.join(', ').replace(/, ([^,]*)$/, ' y $1')}.</p>
-        </div>
-        <div className="hero-side">
-          <div className="ladder" aria-hidden="true">
-            {TIERS.map((t) => (
-              <span key={t.name} className={t.min <= r ? 'on' : ''} title={t.name} />
-            ))}
-          </div>
+      <section className="level-strip" aria-label={`Elo estimado ${r}, ${tier.name}`}>
+        <p className="level-number">{shown}</p>
+        <div className="level-main">
+          <p className="level-tier">{tier.name}</p>
           {next ? (
             <>
-              <div className="bar big">
+              <div className="bar">
                 <span style={{ width: `${progress * 100}%` }} />
               </div>
-              <p className="muted">
-                Te faltan <strong>{next.min - r} puntos</strong> para <strong>{next.name}</strong>.
+              <p className="fine">
+                {next.min - r} puntos para {next.name}
               </p>
             </>
           ) : (
-            <p className="muted">Estás en lo más alto de la escala.</p>
+            <p className="fine">Lo más alto de la escala</p>
           )}
-          <p className="focus">
-            <span className="eyebrow">En qué centrarte</span>
-            {tier.focus}
-          </p>
         </div>
       </section>
 
-      <section className="grid-2">
-        <div className="card">
-          <p className="eyebrow">Hoy toca</p>
-          <ul className="tasks">
-            {tasks.map((t) => (
-              <li key={t.label}>
-                <button onClick={t.action} className={t.done ? 'done' : ''}>
-                  {t.done ? (
-                    <CheckCircle2 size={20} strokeWidth={1.5} className="ok" />
+      <section className="session card">
+        <div className="session-head">
+          <h2>Sesión de hoy</h2>
+          <span className="fine">
+            {session.done} de {session.total}
+          </span>
+        </div>
+        <ol className="session-steps">
+          {session.steps.map((st) => {
+            const Icon = STEP_ICON[st.id]
+            return (
+              <li key={st.id}>
+                <button
+                  className={`session-step ${st.done ? 'done' : ''} ${session.next === st ? 'is-next' : ''}`}
+                  onClick={() => go(st.view)}
+                >
+                  {st.done ? (
+                    <CheckCircle2 size={22} strokeWidth={1.5} className="ok" />
                   ) : (
-                    <Circle size={20} strokeWidth={1.5} />
+                    <Icon size={20} strokeWidth={1.5} className="step-icon" />
                   )}
-                  <t.icon size={16} strokeWidth={1.5} className="muted" />
-                  <span>{t.label}</span>
-                  <span className="muted meta">{t.meta}</span>
+                  <span className="step-label">{st.label}</span>
+                  {st.meta && <span className="step-meta">{st.meta}</span>}
                 </button>
               </li>
-            ))}
-          </ul>
-        </div>
-        <div className="card">
-          <p className="eyebrow">Evolución</p>
-          <HistoryChart points={s.history} />
-        </div>
+            )
+          })}
+        </ol>
+        {session.next ? (
+          <button className="btn primary big session-go" onClick={() => go(session.next!.view)}>
+            {nextLabel(session.next)} <ArrowRight size={20} strokeWidth={1.5} />
+          </button>
+        ) : (
+          <div className="session-done">
+            <p>
+              <strong>Sesión completada.</strong> <span className="muted">Mañana, más.</span>
+            </p>
+            <button className="btn" onClick={() => go({ name: 'train' })}>
+              Seguir entrenando
+            </button>
+          </div>
+        )}
       </section>
 
-      <section className="grid-2">
-        <RivalCard s={s} r={est.r} go={go} />
-        <PhaseCard s={s} go={go} />
+      <h2 className="section-title">Tu progreso</h2>
+
+      <section className="card">
+        <div className="row-between">
+          <p className="eyebrow">Evolución</p>
+          <span className="fine">
+            ± {Math.round(est.rd * 2)} · seguridad {confidence(est.rd)}
+          </span>
+        </div>
+        <HistoryChart points={s.history} />
+        <p className="fine">Tu Elo combina {sources.join(', ').replace(/, ([^,]*)$/, ' y $1')}.</p>
+        <p className="focus">
+          <span className="eyebrow">En qué centrarte</span>
+          {tier.focus}
+        </p>
       </section>
 
       <section className="stats">
@@ -234,7 +226,7 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
           </p>
         </div>
         <div className="card stat">
-          <p className="eyebrow">Precisión media</p>
+          <p className="eyebrow">Precisión</p>
           <p className="stat-big">{avgAcc === null ? '—' : `${Math.round(avgAcc)}%`}</p>
           <p className="muted">{analysed.length ? `últimas ${analysed.length} analizadas` : 'analiza una partida'}</p>
         </div>
@@ -260,7 +252,12 @@ function Panel({ s, est, go }: { s: State; est: { r: number; rd: number }; go: (
         )}
       </section>
 
-      <SyncCard />
+      <section className="grid-2">
+        <RivalCard s={s} r={est.r} go={go} />
+        <PhaseCard s={s} go={go} />
+      </section>
+
+      <StreakCard s={s} />
     </div>
   )
 }

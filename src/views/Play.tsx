@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { AlertTriangle, Eye, Flag, Lightbulb, Loader2, RotateCcw, Search, Swords, Undo2 } from 'lucide-react'
 import { Board } from '../components/Board'
+import { play as sound } from '../lib/sound'
 import { Focus } from '../components/Focus'
 import { materialOf } from '../lib/material'
 import { Explain } from '../components/Explain'
@@ -179,6 +180,7 @@ export function Play({ onReview, onBack }: Props) {
     // Una partida abandonada nada más empezar no da XP.
     if (g.history().length >= 10 || reason !== 'Abandono')
       addXp(XP.gamePlayed + (result === 'win' ? XP.gameWon : result === 'draw' ? XP.gameDrawn : 0))
+    sound(result === 'win' ? 'win' : result === 'loss' ? 'bad' : 'good')
     setPhase('over')
   }
 

@@ -14,6 +14,7 @@ export function parentOf(v: View): View | null {
     case 'review':
       return { name: 'games' }
     case 'play':
+    case 'settings':
       return { name: 'home' }
     default:
       return null
@@ -22,7 +23,7 @@ export function parentOf(v: View): View | null {
 
 /** Si iOS cierra la app en segundo plano, se reabre donde estabas si no ha pasado más de esto. */
 const FRESH_MS = 30 * 60 * 1000
-const NAMES = new Set(['home', 'play', 'puzzles', 'review', 'games', 'friends', 'train', 'openings', 'endgames', 'learn'])
+const NAMES = new Set(['home', 'play', 'puzzles', 'review', 'games', 'friends', 'train', 'openings', 'endgames', 'learn', 'settings'])
 
 export const saveView = (v: View, now = Date.now()) => JSON.stringify({ v, at: now })
 

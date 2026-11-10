@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, Check, Play, RotateCcw, Timer, Trophy, X, Zap } from 'lucide-react'
 import { Board } from '../components/Board'
+import { play as sound } from '../lib/sound'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { loadBank, pick, type Puzzle } from '../lib/puzzleBank'
@@ -121,6 +122,7 @@ export function Rush({ onBack }: { onBack: () => void }) {
   }, [phase])
 
   const flashThen = async (kind: 'ok' | 'ko') => {
+    sound(kind === 'ok' ? 'good' : 'bad')
     setFlash(kind)
     await wait(kind === 'ok' ? 350 : 650)
     setFlash(null)

@@ -11,6 +11,7 @@ import { Openings } from './views/Openings'
 import { Endgames } from './views/Endgames'
 import { Rush } from './views/Rush'
 import { Learn } from './views/Learn'
+import { Settings } from './views/Settings'
 import { estimate, useStore } from './lib/store'
 import { streakOf } from './lib/xp'
 import { getFocus, useFocusState } from './lib/focus'
@@ -30,6 +31,7 @@ export type View =
   | { name: 'endgames' }
   | { name: 'rush' }
   | { name: 'learn' }
+  | { name: 'settings' }
 
 const NAV = [
   { name: 'home', label: 'Inicio', icon: LayoutDashboard },
@@ -152,6 +154,8 @@ export default function App() {
   const active =
     view.name === 'review'
       ? 'games'
+      : view.name === 'settings'
+        ? 'home'
       : view.name === 'puzzles' || view.name === 'openings' || view.name === 'endgames' || view.name === 'rush' || view.name === 'learn'
         ? 'train'
         : view.name
@@ -213,6 +217,7 @@ export default function App() {
         {view.name === 'endgames' && <Endgames onBack={back} />}
         {view.name === 'rush' && <Rush onBack={back} />}
         {view.name === 'learn' && <Learn onBack={back} />}
+        {view.name === 'settings' && <Settings onBack={back} />}
       </main>
     </div>
   )

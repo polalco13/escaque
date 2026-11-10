@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { Chess, type Square } from 'chess.js'
 import { Chessboard, type Arrow } from 'react-chessboard'
+import { play } from '../lib/sound'
 
 type Props = {
   fen: string
@@ -23,7 +24,10 @@ const TAP_SLOP = 8
 const STAR = `url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z" fill="#e8b34b" stroke="#7a5512" stroke-width="1"/></svg>',
 )}")`
-const LAST = 'rgba(232, 179, 75, 0.38)'
+// Tablero de la casa: marfil y salvia, a juego con el fondo verde oscuro y el ámbar de la app.
+const LIGHT = '#e8e1cd'
+const DARK = '#7d9070'
+const LAST = 'rgba(232, 179, 75, 0.45)'
 const SELECTED = 'rgba(232, 179, 75, 0.62)'
 
 export function Board({ fen, orientation, onMove, interactive = false, lastMove, arrows = [], highlights = [], onSquareTap, stars = [] }: Props) {
@@ -82,6 +86,29 @@ export function Board({ fen, orientation, onMove, interactive = false, lastMove,
     }
   }
 
+  // Sonido de cada jugada nueva (la tuya y la del rival): captura si hay menos piezas, jaque si lo hay.
+  // Cambiar de posición sin jugada (un puzzle nuevo, retroceder en el análisis) no suena.
+  const prev = useRef<{ fen: string; move: string } | null>(null)
+  const moveKey = lastMove ? lastMove.join('') : ''
+  useEffect(() => {
+    const before = prev.current
+    prev.current = { fen, move: moveKey }
+    if (!before || !moveKey || (before.fen === fen && before.move === moveKey)) return
+    // Deshacer, reintentar o volver a empezar también cambian la posición: eso no es una jugada.
+    const board = (f: string) => f.split(' ')[0]
+    let real = false
+    try {
+      real = new Chess(before.fen)
+        .moves({ verbose: true })
+        .some((m) => m.from + m.to === moveKey && board(m.after) === board(fen))
+    } catch {
+      /* posición anterior no válida: no suena */
+    }
+    if (!real) return
+    const pieces = (f: string) => f.split(' ')[0].replace(/[^a-zA-Z]/g, '').length
+    play(chess.inCheck() ? 'check' : pieces(fen) < pieces(before.fen) ? 'capture' : 'move')
+  }, [fen, moveKey, chess])
+
   /** Tocar una casilla: mover si hay pieza seleccionada y es legal; si no, seleccionar. */
   const tapSquare = (square: string, pieceType?: string) => {
     if (!interactive) return
@@ -128,11 +155,13 @@ export function Board({ fen, orientation, onMove, interactive = false, lastMove,
           squareStyles,
           arrows,
           animationDurationInMs: 180,
-          darkSquareStyle: { backgroundColor: '#b58863' },
-          // Coordenadas algo más gruesas: a 13 px y finas casi no se leían en el móvil.
+          darkSquareStyle: { backgroundColor: DARK },
+          lightSquareStyle: { backgroundColor: LIGHT },
+          // Coordenadas algo más gruesas (a 13 px y finas casi no se leían en el móvil), del color de la otra casilla.
           alphaNotationStyle: { fontWeight: 600 },
           numericNotationStyle: { fontWeight: 600 },
-          lightSquareStyle: { backgroundColor: '#ecdab9' },
+          darkSquareNotationStyle: { color: LIGHT },
+          lightSquareNotationStyle: { color: DARK },
           boardStyle: { borderRadius: '6px', overflow: 'hidden', boxShadow: '0 24px 60px -20px rgba(0,0,0,.7)' },
           canDragPiece: ({ piece }) => interactive && piece.pieceType[0] === turn,
           // Un toque corto no empieza un arrastre: así funciona «tocar y tocar».

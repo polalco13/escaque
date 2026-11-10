@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, ArrowRight, BookOpen, Check, Lightbulb, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { play as sound } from '../lib/sound'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import {
@@ -269,6 +270,7 @@ function LineDrill({
     // Jugada equivocada: no se aplica, se enseña la buena y hay que jugarla.
     if (!learn) setMissed(true)
     setWrong(line.moves[ply])
+    sound('bad')
     return false
   }
 

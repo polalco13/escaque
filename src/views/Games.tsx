@@ -4,7 +4,7 @@ import { analyseGame } from '../lib/analysis'
 import { withAnalysis } from '../lib/review'
 import { Engine } from '../lib/engine'
 import { PLATFORM_NAME, SPEED_NAME, type Speed } from '../lib/platforms'
-import { getState, isBotGame, resetAll, update, useStore, type GameRecord } from '../lib/store'
+import { getState, isBotGame, update, useStore, type GameRecord } from '../lib/store'
 import { ImportCard } from './Friends'
 import type { View } from '../App'
 
@@ -155,12 +155,6 @@ export function Games({ go }: { go: (v: View) => void }) {
           </div>
         </div>
       )}
-      <button
-        className="btn ghost danger"
-        onClick={() => confirm('¿Borrar todo tu progreso? No se puede deshacer.') && resetAll()}
-      >
-        Borrar mi progreso
-      </button>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { ArrowLeft, ArrowRight, Check, Eye, LayoutDashboard, Lightbulb, Loader2, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
+import { play as sound } from '../lib/sound'
 import { Explain } from '../components/Explain'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
@@ -200,6 +201,7 @@ export function Puzzles({ mode, theme, gameId, onHome, onBack }: Props) {
 
   const solvedNow = () => {
     const again = counted.current
+    sound('good')
     outcome(true)
     if (again && !retryXp.current) {
       retryXp.current = true
@@ -209,6 +211,7 @@ export function Puzzles({ mode, theme, gameId, onHome, onBack }: Props) {
   }
 
   const wrongMove = (fenBefore: string, uci: string, best: string) => {
+    sound('bad')
     outcome(false)
     setWrong({ fenBefore, uci, best })
     // En el test inicial no hay reintentos: se pasa al siguiente.
