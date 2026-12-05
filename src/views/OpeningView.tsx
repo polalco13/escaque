@@ -193,7 +193,7 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
             )}
             {ended.map((l) => (
               <div key={l.name} className="ended">
-                <p className="eyebrow">Fin de «{l.name}»</p>
+                <p className="eyebrow">Fin de «{fig(l.name)}»</p>
                 <p>{fig(l.idea)}</p>
               </div>
             ))}
@@ -207,7 +207,7 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
                       <button className={`next ${kindOf(c)}`} onClick={() => goTo(c.id)}>
                         <span className="next-san">{fig(c.san)}</span>
                         <span className="next-body">
-                          <span className="next-names">{namesThrough(c)}</span>
+                          <span className="next-names">{fig(namesThrough(c))}</span>
                           {c.note && <span className="muted">{fig(c.note)}</span>}
                         </span>
                         <MarkTag n={c} />
@@ -251,7 +251,7 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
                         <div className="var-main">
                           <strong>
                             {l.kind === 'trap' && <TriangleAlert size={16} strokeWidth={1.5} className="trap-icon" aria-label="Trampa" />}
-                            {l.name}
+                            {fig(l.name)}
                           </strong>
                           <span className="muted">{fig(l.idea)}</span>
                         </div>
@@ -421,7 +421,7 @@ function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b'; onExit
             {ended.length ? (
               ended.map((l) => (
                 <div key={l.name} className="ended">
-                  <p className="eyebrow">{l.name}</p>
+                  <p className="eyebrow">{fig(l.name)}</p>
                   <p>{fig(l.idea)}</p>
                 </div>
               ))

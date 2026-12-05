@@ -152,7 +152,7 @@ export function Openings({ onBack, onLibrary }: { onBack: () => void; onLibrary:
                   <li key={l.id}>
                     <button className="line-btn" onClick={() => practice(l.id)}>
                       <span className={`box-dots b${c?.box ?? 0}`} aria-label={`Nivel ${c?.box ?? 0} de 7`} />
-                      <span>{l.name}</span>
+                      <span>{fig(l.name)}</span>
                       <span className="muted meta">
                         {!c ? 'aprender' : c.due <= Date.now() ? 'toca hoy' : `en ${Math.ceil((c.due - Date.now()) / 86_400_000)} d`}
                       </span>
@@ -186,7 +186,7 @@ export function Openings({ onBack, onLibrary }: { onBack: () => void; onLibrary:
                   <button className="line-btn" onClick={() => practice(id)}>
                     <span className={`box-dots b${c?.box ?? 0}`} aria-label={`Nivel ${c?.box ?? 0} de 7`} />
                     <span>
-                      {info.line.name} <span className="muted">· {info.group}</span>
+                      {fig(info.line.name)} <span className="muted">· {info.group}</span>
                     </span>
                     <span className="muted meta">{c.due <= Date.now() ? 'toca hoy' : `en ${Math.ceil((c.due - Date.now()) / 86_400_000)} d`}</span>
                   </button>
@@ -326,7 +326,7 @@ function LineDrill({
 
   return (
     <div className="play">
-      <Focus title={line.name} onBack={onExit} />
+      <Focus title={fig(line.name)} onBack={onExit} />
       <div className="play-board">
         <div className="test-progress">
           <span>
@@ -344,7 +344,7 @@ function LineDrill({
       </div>
       <aside className="play-side card">
         <p className="eyebrow">{group}</p>
-        <h2 className="puzzle-prompt">{line.name}</h2>
+        <h2 className="puzzle-prompt">{fig(line.name)}</h2>
         <ol className="line-moves">
           {line.moves.slice(0, ply).map((m, i) => (
             <li key={i} className={mine.has(i) ? 'mine' : ''}>
