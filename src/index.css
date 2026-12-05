@@ -3275,3 +3275,17 @@ select {
   flex-shrink: 0;
   font-size: 13px;
 }
+
+/* Practicar: nivel del rival */
+.practice-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.line-moves li.off {
+  font-style: italic;
+  opacity: 0.75;
+}

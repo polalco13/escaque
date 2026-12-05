@@ -4,43 +4,37 @@ import {
   ArrowLeft,
   ArrowUpDown,
   BookOpen,
-  Check,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   Eye,
-  Lightbulb,
   Loader2,
   RotateCcw,
   Swords,
   TriangleAlert,
-  X,
 } from 'lucide-react'
 import { Board } from '../components/Board'
 import { Explain } from '../components/Explain'
-import { Engine, EngineError, MATE_SCORE } from '../lib/engine'
-import { uciToSan } from '../lib/analysis'
-import { verdictOf, type Verdict } from '../lib/insights'
+import { Engine, EngineError } from '../lib/engine'
+import { evaluateMove, type MoveEval } from '../lib/practice'
+import { MarkTag } from '../components/Marks'
+import { arrowsFor, COLOR, kindOf } from '../lib/marks'
+import { Practice } from './OpeningPractice'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { DrillSession, type Item } from './Openings'
 import { libLineId, openingById, treeOf } from '../lib/library'
-import { goodReplies, judge, moveLabel, nodeAt, opponentChoices, pathOf, pickOpponent, trail, type Opening, type TreeNode } from '../lib/tree'
+import { goodReplies, judge, moveLabel, nodeAt, pathOf, trail, type Opening, type TreeNode } from '../lib/tree'
 import { useStore } from '../lib/store'
 import { fig } from '../lib/notation'
-import { play as sound } from '../lib/sound'
-import { addXp, XP } from '../lib/xp'
 
 type Tab = 'explore' | 'lines' | 'practice'
 const sideOf = (n: TreeNode) => n.fen.split(' ')[1] as 'w' | 'b'
-const COLOR = { good: 'rgba(127,194,138,.9)', dubious: 'rgba(235,154,74,.9)', bad: 'rgba(228,107,93,.9)' }
-const kindOf = (n: TreeNode) => (n.mark === '?' ? 'bad' : n.mark === '?!' ? 'dubious' : 'good')
-const arrowsFor = (nodes: TreeNode[]) => nodes.map((c) => ({ startSquare: c.from, endSquare: c.to, color: COLOR[kindOf(c)] }))
 
 
 // ——— ¿Y si juego otra? Una jugada fuera del libro se juzga con Stockfish ———
 
-type ProbeResult = { verdict: Verdict; best: string | null; bestUci: string | null }
+type ProbeResult = MoveEval
 type Probe = { san: string; uci: string; from: string; to: string; fen: string; mover: 'w' | 'b'; result?: ProbeResult; failed?: boolean }
 
 let engine: Engine | null = null
@@ -53,19 +47,7 @@ async function probeMove(fenBefore: string, uci: string, mover: 'w' | 'b', stale
   engine ??= new Engine()
   const e = engine
   try {
-    const opts = { timeoutMs: 15_000, skip: stale }
-    const best = await e.search(fenBefore, 'depth 12', opts)
-    if (best.skipped) return null
-    const c = new Chess(fenBefore)
-    c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-    let afterCp = 0
-    if (c.isCheckmate()) afterCp = mover === 'w' ? MATE_SCORE : -MATE_SCORE
-    else if (!c.isGameOver()) {
-      const after = await e.search(c.fen(), 'depth 12', opts)
-      if (after.skipped) return null
-      afterCp = after.cp
-    }
-    return { verdict: verdictOf(best.cp, afterCp, mover), bestUci: best.best, best: uciToSan(fenBefore, best.best) }
+    return await evaluateMove(e, fenBefore, uci, mover, stale)
   } catch (err) {
     if (stale()) return null
     // Si otro análisis cerró el motor mientras este esperaba en la cola, se prueba una vez con uno nuevo.
@@ -78,13 +60,6 @@ async function probeMove(fenBefore: string, uci: string, mover: 'w' | 'b', stale
 }
 
 const PROBE_MARK = { good: 'key', dubious: 'dubious', bad: 'bad' } as const
-
-function MarkTag({ n }: { n: TreeNode }) {
-  if (n.mark === '?') return <span className="mark bad">Error</span>
-  if (n.mark === '?!') return <span className="mark dubious">Dudosa</span>
-  if (n.mark === '!') return <span className="mark key">Clave</span>
-  return null
-}
 
 export function OpeningView({ id, at, as, onBack }: { id: string; at?: string; as?: 'w' | 'b'; onBack: () => void }) {
   const op = openingById(id)
@@ -380,8 +355,9 @@ function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' |
         {tab === 'practice' && (
           <div className="stack-sm">
             <p>
-              La app juega el otro bando y elige variantes al azar, errores incluidos, para que aprendas a castigarlos. Tú
-              tienes que encontrar la jugada del libro.
+              La app juega el otro bando como alguien de 800, 1200 o 1600: a veces sigue el libro, a veces se sale y cae en
+              errores típicos, como en las partidas de verdad. En el libro tienes que encontrar su jugada; fuera del libro,
+              Stockfish juzga las tuyas hasta la jugada 10.
             </p>
             <button className="btn primary big" onClick={() => setPractice('w')}>
               <Swords size={20} strokeWidth={1.5} /> Practicar con blancas
@@ -396,155 +372,6 @@ function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' |
             </p>
           </div>
         )}
-      </aside>
-    </div>
-  )
-}
-
-function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b'; onExit: () => void }) {
-  const root = treeOf(op)
-  const [node, setNode] = useState(root)
-  const [wrong, setWrong] = useState<string | null>(null)
-  const [hint, setHint] = useState(false)
-  const [mistakes, setMistakes] = useState(0)
-  const [round, setRound] = useState(0)
-  const mine = sideOf(node) === color
-  const done = mine ? goodReplies(node).length === 0 : opponentChoices(node).length === 0
-  const steps = trail(root, node.id)
-
-  // El rival juega solo.
-  useEffect(() => {
-    if (done || mine) return
-    const t = setTimeout(() => {
-      const c = pickOpponent(node)
-      if (c) setNode(c)
-    }, node.ply === 0 ? 500 : 450)
-    return () => clearTimeout(t)
-  }, [node, mine, done])
-
-  // La experiencia se da una sola vez por ronda.
-  const paid = useRef(-1)
-  useEffect(() => {
-    if (!done || paid.current === round) return
-    paid.current = round
-    addXp(mistakes ? XP.openingFailed : XP.openingPerfect)
-  }, [done, round, mistakes])
-
-  const miss = (text: string) => {
-    if (!wrong && !hint) setMistakes((m) => m + 1)
-    setWrong(text)
-    sound('bad')
-  }
-
-  const onMove = (from: string, to: string) => {
-    if (!mine || done || from === to) return false
-    const v = judge(node, from, to)
-    if (v.kind === 'good') {
-      setNode(v.node)
-      setWrong(null)
-      setHint(false)
-      return true
-    }
-    if (v.kind === 'mistake') miss(`Esa jugada es un error${v.node.note ? `: ${v.node.note}` : '.'}`)
-    else miss('Esa no es la jugada del libro.')
-    return false
-  }
-
-  const restart = () => {
-    setNode(root)
-    setWrong(null)
-    setHint(false)
-    setMistakes(0)
-    setRound((r) => r + 1)
-  }
-
-  const ended = node.ends.map((i) => op.lines[i])
-  const showArrows = (wrong || hint) && mine && !done
-
-  return (
-    <div className="play">
-      <Focus title={`Practicar · ${op.name}`} onBack={onExit} />
-      <div className="play-board">
-        <div className="test-progress">
-          <span>
-            Juegas con {color === 'w' ? 'blancas' : 'negras'} · {mistakes ? `${mistakes} ${mistakes === 1 ? 'fallo' : 'fallos'}` : 'sin fallos'}
-          </span>
-        </div>
-        <Board
-          fen={node.fen}
-          orientation={color === 'w' ? 'white' : 'black'}
-          onMove={onMove}
-          interactive={mine && !done}
-          lastMove={node.ply ? [node.from, node.to] : null}
-          arrows={showArrows ? arrowsFor(goodReplies(node)) : []}
-        />
-      </div>
-      <aside className="play-side card">
-        <p className="eyebrow">{op.name}</p>
-        <h2 className="puzzle-prompt">{done ? 'Fin de la línea' : mine ? 'Tu jugada' : 'Juega el rival…'}</h2>
-        <ol className="line-moves">
-          {steps.map((n) => (
-            <li key={n.id} className={sideOf(n) !== color ? 'mine' : ''}>
-              {n.ply % 2 ? `${Math.ceil(n.ply / 2)}. ` : ''}
-              {fig(n.san)}
-            </li>
-          ))}
-        </ol>
-        {node.ply > 0 && node.note && !done && (
-          <p className={`lesson note-${kindOf(node)}`}>
-            <strong>{fig(moveLabel(node))}</strong> <MarkTag n={node} /> {fig(node.note)}
-          </p>
-        )}
-        {wrong && (
-          <p className="error">
-            <RevealParent />
-            {fig(wrong)} Las flechas verdes son las buenas.
-          </p>
-        )}
-        {done ? (
-          <div className="result">
-            <RevealParent />
-            <h2 className={`result-title ${mistakes ? 'loss' : 'win'}`}>
-              {mistakes ? <X size={26} strokeWidth={1.5} /> : <Check size={26} strokeWidth={1.5} />}
-              {mistakes ? `${mistakes} ${mistakes === 1 ? 'fallo' : 'fallos'}` : 'Perfecta'}
-            </h2>
-            {node.note && (
-              <p className={`lesson note-${kindOf(node)}`}>
-                <strong>{fig(moveLabel(node))}</strong> {fig(node.note)}
-              </p>
-            )}
-            {ended.length ? (
-              ended.map((l) => (
-                <div key={l.name} className="ended">
-                  <p className="eyebrow">{fig(l.name)}</p>
-                  <p>{fig(l.idea)}</p>
-                </div>
-              ))
-            ) : (
-              <p className="muted">Hasta aquí llega la biblioteca en esta línea: a partir de aquí, sigue el plan de la apertura.</p>
-            )}
-            <button className="btn primary" onClick={restart}>
-              <RotateCcw size={18} strokeWidth={1.5} /> Otra variante
-            </button>
-          </div>
-        ) : (
-          mine &&
-          !wrong &&
-          !hint && (
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setHint(true)
-                setMistakes((m) => m + 1)
-              }}
-            >
-              <Lightbulb size={18} strokeWidth={1.5} /> Pista
-            </button>
-          )
-        )}
-        <button className="btn ghost" onClick={onExit}>
-          Salir
-        </button>
       </aside>
     </div>
   )

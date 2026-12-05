@@ -20,6 +20,24 @@ type SearchOptions = {
 
 const MATE = 10000
 
+export type Candidate = { uci: string; cp: number }
+
+/**
+ * Las mejores jugadas de una búsqueda con MultiPV, de la mejor a la peor, con su evaluación desde las blancas.
+ * Se queda con la última línea de cada «multipv N» (la de más profundidad).
+ */
+export function parseMultiPv(lines: string[], whiteToMove: boolean): Candidate[] {
+  const byRank = new Map<number, Candidate>()
+  for (const line of lines) {
+    const m = line.match(/ multipv (\d+).*? score (cp|mate) (-?\d+).*? pv (\S+)/)
+    if (!m || / (lowerbound|upperbound)/.test(line)) continue
+    const n = Number(m[3])
+    const cp = m[2] === 'cp' ? n : n > 0 ? MATE - n : -MATE - n
+    byRank.set(Number(m[1]), { uci: m[4], cp: whiteToMove ? cp : -cp })
+  }
+  return [...byRank.entries()].sort((a, b) => a[0] - b[0]).map(([, c]) => c)
+}
+
 export class Engine {
   private worker: Worker
   private handlers = new Set<(line: string) => void>()
@@ -101,6 +119,21 @@ export class Engine {
       }
       const whiteToMove = fen.split(' ')[1] === 'w'
       return { best: best && best !== '(none)' ? best : null, cp: whiteToMove ? cp : -cp, pv }
+    })
+  }
+
+  /** Las `n` mejores jugadas (MultiPV). Deja el motor como estaba (una sola línea). */
+  searchMulti(fen: string, go: string, n: number, opts: SearchOptions = {}): Promise<Candidate[]> {
+    return this.run(async () => {
+      if (opts.skip?.()) return []
+      this.worker.postMessage(`setoption name MultiPV value ${n}`)
+      this.worker.postMessage(`position fen ${fen}`)
+      try {
+        const lines = await this.waitFor('bestmove', `go ${go}`, opts.timeoutMs)
+        return parseMultiPv(lines, fen.split(' ')[1] === 'w')
+      } finally {
+        if (!this.dead) this.worker.postMessage('setoption name MultiPV value 1')
+      }
     })
   }
 

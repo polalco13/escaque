@@ -121,6 +121,8 @@ export function Board({ fen, orientation, onMove, interactive = false, lastMove,
 
   const tryMove = (from: string, to: string) => {
     setSelected(null)
+    // Una jugada imposible es un mal clic, no una jugada: ni llega al ejercicio ni cuenta como fallo.
+    if (!chess.moves({ square: from as Square, verbose: true }).some((m) => m.to === to)) return false
     return interactive && onMove ? onMove(from, to) : false
   }
 
