@@ -9,6 +9,8 @@ describe('volver atrás', () => {
     expect(parentOf({ name: 'puzzles', mode: 'train' })).toEqual({ name: 'train' })
     expect(parentOf({ name: 'puzzles', mode: 'review', gameId: 'g1' })).toEqual({ name: 'review', gameId: 'g1' })
     expect(parentOf({ name: 'openings' })).toEqual({ name: 'train' })
+    expect(parentOf({ name: 'library' })).toEqual({ name: 'train' })
+    expect(parentOf({ name: 'opening', id: 'italiana' })).toEqual({ name: 'library' })
     expect(parentOf({ name: 'review', gameId: 'g1' })).toEqual({ name: 'games' })
     expect(parentOf({ name: 'play' })).toEqual({ name: 'home' })
     expect(parentOf({ name: 'settings' })).toEqual({ name: 'home' })
@@ -22,6 +24,11 @@ describe('volver donde estabas al reabrir la app', () => {
     const raw = saveView({ name: 'openings' }, NOW)
     expect(restoreView(raw, NOW + 10 * MIN)).toEqual({ name: 'openings' })
     expect(restoreView(raw, NOW + 31 * MIN)).toBeNull()
+  })
+
+  it('reabre una apertura de la biblioteca, pero no sin saber cuál', () => {
+    expect(restoreView(saveView({ name: 'opening', id: 'italiana' }, NOW), NOW + MIN)).toEqual({ name: 'opening', id: 'italiana' })
+    expect(restoreView(JSON.stringify({ v: { name: 'opening' }, at: NOW }), NOW + MIN)).toBeNull()
   })
 
   it('Puzzle Rush no se reabre: el reloj ya no tiene sentido', () => {

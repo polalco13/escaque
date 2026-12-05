@@ -8,6 +8,8 @@ import { Games } from './views/Games'
 import { Friends } from './views/Friends'
 import { Train } from './views/Train'
 import { Openings } from './views/Openings'
+import { Library } from './views/Library'
+import { OpeningView } from './views/OpeningView'
 import { Endgames } from './views/Endgames'
 import { Rush } from './views/Rush'
 import { Learn } from './views/Learn'
@@ -28,6 +30,8 @@ export type View =
   | { name: 'friends' }
   | { name: 'train' }
   | { name: 'openings' }
+  | { name: 'library' }
+  | { name: 'opening'; id: string }
   | { name: 'endgames' }
   | { name: 'rush' }
   | { name: 'learn' }
@@ -156,7 +160,7 @@ export default function App() {
       ? 'games'
       : view.name === 'settings'
         ? 'home'
-      : view.name === 'puzzles' || view.name === 'openings' || view.name === 'endgames' || view.name === 'rush' || view.name === 'learn'
+      : view.name === 'puzzles' || view.name === 'openings' || view.name === 'library' || view.name === 'opening' || view.name === 'endgames' || view.name === 'rush' || view.name === 'learn'
         ? 'train'
         : view.name
 
@@ -213,7 +217,9 @@ export default function App() {
         {view.name === 'games' && <Games go={go} />}
         {view.name === 'friends' && <Friends go={go} />}
         {view.name === 'train' && <Train go={go} />}
-        {view.name === 'openings' && <Openings onBack={back} />}
+        {view.name === 'openings' && <Openings onBack={back} onLibrary={() => go({ name: 'library' })} />}
+        {view.name === 'library' && <Library onBack={back} onOpen={(id) => go({ name: 'opening', id })} />}
+        {view.name === 'opening' && <OpeningView key={view.id} id={view.id} onBack={back} />}
         {view.name === 'endgames' && <Endgames onBack={back} />}
         {view.name === 'rush' && <Rush onBack={back} />}
         {view.name === 'learn' && <Learn onBack={back} />}

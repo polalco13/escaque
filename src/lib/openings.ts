@@ -1,3 +1,5 @@
+import { libLine } from './library'
+
 // Repertorio de aperturas para principiantes: pocas líneas, sólidas y con planes sencillos.
 // Las jugadas van en notación SAN inglesa (la misma que el resto de la app).
 
@@ -176,6 +178,15 @@ export const DEFAULT_REPERTOIRE = ['londres', 'caro', 'gdr']
 export const repertoireOf = (lineId: string) => REPERTOIRES.find((r) => r.lines.some((l) => l.id === lineId))
 export const lineById = (id: string) => REPERTOIRES.flatMap((r) => r.lines).find((l) => l.id === id)
 
+/** Línea, color y grupo de cualquier línea repasable: del repertorio o de la biblioteca. */
+export function lineInfo(id: string): { line: Line; color: 'w' | 'b'; group: string } | null {
+  const lib = libLine(id)
+  if (lib) return lib
+  const rep = repertoireOf(id)
+  const line = lineById(id)
+  return rep && line ? { line, color: rep.color, group: rep.name } : null
+}
+
 /** Índices de las jugadas que te tocan a ti en una línea de `n` jugadas. */
 export const userPlies = (n: number, color: 'w' | 'b') =>
   Array.from({ length: n }, (_, i) => i).filter((i) => (i % 2 === 0) === (color === 'w'))
@@ -206,7 +217,9 @@ export function schedule(card: Card | undefined, ok: boolean, now: number): Card
 
 /** Lo que toca hoy: las líneas pendientes de repaso y todas las que aún no has aprendido (sin límite). */
 export function dueQueue(lineIds: string[], cards: Record<string, Card>, now: number) {
-  const review = lineIds.filter((id) => cards[id] && cards[id].due <= now).sort((a, b) => cards[a].due - cards[b].due)
+  // Las líneas que añadiste desde la biblioteca también se repasan (si siguen existiendo).
+  const lib = Object.keys(cards).filter((id) => id.startsWith('lib:') && !lineIds.includes(id) && libLine(id))
+  const review = [...lineIds, ...lib].filter((id) => cards[id] && cards[id].due <= now).sort((a, b) => cards[a].due - cards[b].due)
   const fresh = lineIds.filter((id) => !cards[id])
   return { review, fresh }
 }

@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowLeft, ArrowRight, BookOpen, Check, Lightbulb, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Library, Lightbulb, RotateCcw, X } from 'lucide-react'
 import { Board } from '../components/Board'
 import { play as sound } from '../lib/sound'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import {
   DEFAULT_REPERTOIRE,
-  lineById,
-  repertoireOf,
+  lineInfo,
   REPERTOIRES,
   schedule,
   todayQueue,
@@ -20,48 +19,56 @@ import { update, useStore } from '../lib/store'
 import { fig } from '../lib/notation'
 import { addXp, XP } from '../lib/xp'
 
-type Item = { id: string; learn: boolean }
+export type Item = { id: string; learn: boolean }
 
-export function Openings({ onBack }: { onBack: () => void }) {
+/** Una tanda de líneas: las nuevas se aprenden con pistas y vuelven a salir sin ellas; las demás se repasan. */
+export function DrillSession({ items: start, onClose }: { items: Item[]; onClose: () => void }) {
+  const [session, setSession] = useState({ items: start, i: 0, results: [] as boolean[] })
+  const item = session.items[session.i]
+  if (!item) return <Summary results={session.results} onClose={onClose} />
+  const info = lineInfo(item.id)
+  if (!info) return <Summary results={session.results} onClose={onClose} />
+  return (
+    <LineDrill
+      key={`${session.i}-${item.id}`}
+      line={info.line}
+      group={info.group}
+      color={info.color}
+      learn={item.learn}
+      progress={`${session.i + 1} de ${session.items.length}`}
+      onExit={onClose}
+      onDone={(ok) => {
+        let items = session.items
+        if (item.learn) {
+          // Recién aprendida: vuelve a salir al final, ya sin pistas.
+          items = [...items, { id: item.id, learn: false }]
+          addXp(XP.openingLearned)
+        } else {
+          addXp(ok ? XP.openingPerfect : XP.openingFailed)
+          update((st) => ({ ...st, cards: { ...st.cards, [item.id]: schedule(st.cards[item.id], ok, Date.now()) } }))
+        }
+        setSession({ items, i: session.i + 1, results: item.learn ? session.results : [...session.results, ok] })
+      }}
+    />
+  )
+}
+
+export function Openings({ onBack, onLibrary }: { onBack: () => void; onLibrary: () => void }) {
   const s = useStore()
   const [choosing, setChoosing] = useState(false)
-  const [session, setSession] = useState<{ items: Item[]; i: number; results: boolean[] } | null>(null)
+  const [session, setSession] = useState<Item[] | null>(null)
 
   if (!s.repertoire.length || choosing)
     return <Chooser initial={s.repertoire.length ? s.repertoire : DEFAULT_REPERTOIRE} onDone={() => setChoosing(false)} />
 
-  if (session) {
-    const item = session.items[session.i]
-    if (!item) return <Summary results={session.results} onClose={() => setSession(null)} />
-    const line = lineById(item.id)!
-    const rep = repertoireOf(item.id)!
-    return (
-      <LineDrill
-        key={`${session.i}-${item.id}`}
-        line={line}
-        color={rep.color}
-        learn={item.learn}
-        progress={`${session.i + 1} de ${session.items.length}`}
-        onExit={() => setSession(null)}
-        onDone={(ok) => {
-          let items = session.items
-          if (item.learn) {
-            // Recién aprendida: vuelve a salir al final, ya sin pistas.
-            items = [...items, { id: item.id, learn: false }]
-            addXp(XP.openingLearned)
-          } else {
-            addXp(ok ? XP.openingPerfect : XP.openingFailed)
-            update((st) => ({ ...st, cards: { ...st.cards, [item.id]: schedule(st.cards[item.id], ok, Date.now()) } }))
-          }
-          setSession({ items, i: session.i + 1, results: item.learn ? session.results : [...session.results, ok] })
-        }}
-      />
-    )
-  }
+  if (session) return <DrillSession items={session} onClose={() => setSession(null)} />
 
   const q = todayQueue(s.repertoire, s.cards)
-  const known = chosenLines(s.repertoire).filter((id) => s.cards[id])
-  const run = (items: Item[]) => setSession({ items, i: 0, results: [] })
+  const known = [...chosenLines(s.repertoire), ...Object.keys(s.cards).filter((id) => id.startsWith('lib:') && lineInfo(id))].filter(
+    (id) => s.cards[id],
+  )
+  const fromLibrary = Object.keys(s.cards).filter((id) => id.startsWith('lib:') && lineInfo(id))
+  const run = (items: Item[]) => setSession(items)
   /** Una línea suelta: si es nueva se aprende; si no, se repasa. */
   const practice = (id: string) => run([{ id, learn: !s.cards[id] }])
 
@@ -78,6 +85,17 @@ export function Openings({ onBack }: { onBack: () => void }) {
           fallas, pronto. Toca cualquier línea para practicarla cuando te apetezca.
         </p>
       </header>
+
+      <button className="card train-card" onClick={onLibrary}>
+        <span className="train-icon">
+          <Library size={22} strokeWidth={1.5} />
+        </span>
+        <span className="eg-main">
+          <strong>Biblioteca de aperturas</strong>
+          <span className="muted">Todas las variantes, cómo contrarrestar lo que te juegan y las trampas más vistas a tu nivel.</span>
+        </span>
+        <ChevronRight size={20} strokeWidth={1.5} className="muted" />
+      </button>
 
       <section className="card stack">
         <p className="eyebrow">Hoy</p>
@@ -149,6 +167,35 @@ export function Openings({ onBack }: { onBack: () => void }) {
         )
       })}
 
+      {fromLibrary.length > 0 && (
+        <section className="card stack">
+          <div className="row-between">
+            <div>
+              <p className="eyebrow">De la biblioteca</p>
+              <h3>Líneas que has añadido</h3>
+            </div>
+            <span className="muted">{fromLibrary.length}</span>
+          </div>
+          <ul className="line-list">
+            {fromLibrary.map((id) => {
+              const c = s.cards[id]
+              const info = lineInfo(id)!
+              return (
+                <li key={id}>
+                  <button className="line-btn" onClick={() => practice(id)}>
+                    <span className={`box-dots b${c?.box ?? 0}`} aria-label={`Nivel ${c?.box ?? 0} de 7`} />
+                    <span>
+                      {info.line.name} <span className="muted">· {info.group}</span>
+                    </span>
+                    <span className="muted meta">{c.due <= Date.now() ? 'toca hoy' : `en ${Math.ceil((c.due - Date.now()) / 86_400_000)} d`}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       <button className="btn ghost" onClick={() => setChoosing(true)}>
         Cambiar de repertorio
       </button>
@@ -213,6 +260,7 @@ function uciOf(fen: string, san: string) {
 
 function LineDrill({
   line,
+  group,
   color,
   learn,
   progress,
@@ -220,6 +268,7 @@ function LineDrill({
   onExit,
 }: {
   line: Line
+  group: string
   color: 'w' | 'b'
   learn: boolean
   progress: string
@@ -293,7 +342,7 @@ function LineDrill({
         />
       </div>
       <aside className="play-side card">
-        <p className="eyebrow">{repertoireOf(line.id)?.name}</p>
+        <p className="eyebrow">{group}</p>
         <h2 className="puzzle-prompt">{line.name}</h2>
         <ol className="line-moves">
           {line.moves.slice(0, ply).map((m, i) => (

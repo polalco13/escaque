@@ -1,4 +1,5 @@
-import { BookOpen, ChevronRight, Crown, GraduationCap, Puzzle, RotateCcw, Zap } from 'lucide-react'
+import { BookOpen, ChevronRight, Crown, GraduationCap, Library, Puzzle, RotateCcw, Zap } from 'lucide-react'
+import { LIBRARY } from '../lib/library'
 import { ENDGAMES } from '../lib/endgames'
 import { todayQueue } from '../lib/openings'
 import { isToday, useStore } from '../lib/store'
@@ -59,6 +60,13 @@ export function Train({ go }: { go: (v: View) => void }) {
             ? `${q.fresh.length} por aprender`
             : 'Al día',
       go: () => go({ name: 'openings' }),
+    },
+    {
+      icon: Library,
+      title: 'Biblioteca de aperturas',
+      text: 'Las aperturas que más verás entre 700 y 1500: variantes, cómo contrarrestarlas y trampas, con práctica contra la app.',
+      meta: `${LIBRARY.length} aperturas`,
+      go: () => go({ name: 'library' }),
     },
     {
       icon: Crown,
