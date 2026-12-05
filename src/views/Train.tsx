@@ -52,10 +52,10 @@ export function Train({ go }: { go: (v: View) => void }) {
       icon: BookOpen,
       title: 'Aperturas',
       text: 'Tu repertorio con repaso espaciado. Aprende todas las líneas que quieras y no volverás a perderte en las primeras jugadas.',
-      meta: !s.repertoire.length
-        ? 'Elige repertorio'
-        : q.review.length
-          ? `${q.review.length} por repasar`
+      meta: q.review.length
+        ? `${q.review.length} por repasar`
+        : !s.repertoire.length
+          ? 'Elige repertorio'
           : q.fresh.length
             ? `${q.fresh.length} por aprender`
             : 'Al día',

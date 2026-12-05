@@ -52,7 +52,8 @@ export function todaySession(s: State, rating: number | undefined, now = Date.no
   // 3. Aperturas: solo cuenta el repaso pendiente (aprender líneas nuevas es opcional).
   const oq = todayQueue(s.repertoire, s.cards, now)
   steps.push(
-    s.repertoire.length
+    // Sin repertorio, las líneas añadidas desde la biblioteca también se repasan.
+    s.repertoire.length || oq.review.length
       ? {
           id: 'openings',
           label: 'Repasar tus aperturas',

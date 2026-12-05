@@ -3175,3 +3175,9 @@ select {
     margin-left: 0;
   }
 }
+
+.due-today {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}

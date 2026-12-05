@@ -58,7 +58,9 @@ export function Openings({ onBack, onLibrary }: { onBack: () => void; onLibrary:
   const [choosing, setChoosing] = useState(false)
   const [session, setSession] = useState<Item[] | null>(null)
 
-  if (!s.repertoire.length || choosing)
+  const fromLibrary = Object.keys(s.cards).filter((id) => id.startsWith('lib:') && lineInfo(id))
+  // Sin repertorio se elige uno; pero si ya repasas líneas de la biblioteca, no se te obliga.
+  if ((!s.repertoire.length && !fromLibrary.length) || choosing)
     return <Chooser initial={s.repertoire.length ? s.repertoire : DEFAULT_REPERTOIRE} onDone={() => setChoosing(false)} />
 
   if (session) return <DrillSession items={session} onClose={() => setSession(null)} />
@@ -67,7 +69,6 @@ export function Openings({ onBack, onLibrary }: { onBack: () => void; onLibrary:
   const known = [...chosenLines(s.repertoire), ...Object.keys(s.cards).filter((id) => id.startsWith('lib:') && lineInfo(id))].filter(
     (id) => s.cards[id],
   )
-  const fromLibrary = Object.keys(s.cards).filter((id) => id.startsWith('lib:') && lineInfo(id))
   const run = (items: Item[]) => setSession(items)
   /** Una línea suelta: si es nueva se aprende; si no, se repasa. */
   const practice = (id: string) => run([{ id, learn: !s.cards[id] }])
@@ -196,8 +197,8 @@ export function Openings({ onBack, onLibrary }: { onBack: () => void; onLibrary:
         </section>
       )}
 
-      <button className="btn ghost" onClick={() => setChoosing(true)}>
-        Cambiar de repertorio
+      <button className={`btn ${s.repertoire.length ? 'ghost' : ''}`} onClick={() => setChoosing(true)}>
+        {s.repertoire.length ? 'Cambiar de repertorio' : 'Elegir un repertorio'}
       </button>
     </div>
   )

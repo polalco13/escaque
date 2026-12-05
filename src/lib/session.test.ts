@@ -19,6 +19,12 @@ describe('sesión de hoy', () => {
     expect(s.done).toBe(0)
   })
 
+  it('sin repertorio pero con líneas de la biblioteca pendientes, repasarlas cuenta', () => {
+    const s = todaySession(normalize({ cards: { 'lib:pastor:defensa-contra-2-qh5': card(NOW - DAY) } }), 800, NOW)
+    expect(s.steps.find((x) => x.id === 'openings')).toMatchObject({ meta: '1 por repasar', done: false })
+    expect(s.steps.find((x) => x.id === 'openings')?.optional).toBeFalsy()
+  })
+
   it('sin repertorio, elegirlo es opcional: no bloquea la partida ni la sesión', () => {
     const puzzles = Array.from({ length: 10 }, (_, i) => puzzle(i))
     const s = todaySession(normalize({ puzzles }), 800, NOW)

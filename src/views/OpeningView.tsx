@@ -76,13 +76,14 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
   const next = [...goodReplies(node)].sort((a, b) => b.lines.length - a.lines.length)[0] ?? node.children[0]
   const forward = () => next && goTo(next.id)
 
-  const keys = useRef({ back, forward })
+  // Las flechas del teclado solo mueven el explorador cuando se ve (no durante un repaso o una práctica).
+  const keys = useRef({ back, forward, active: true })
   useEffect(() => {
-    keys.current = { back, forward }
+    keys.current = { back, forward, active: !drill && !practice }
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea')) return
+      if (!keys.current.active || (e.target as HTMLElement).closest('input, textarea')) return
       if (e.key === 'ArrowLeft') keys.current.back()
       if (e.key === 'ArrowRight') keys.current.forward()
     }
@@ -270,6 +271,7 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
                             {card ? 'Repasar' : 'Aprender'}
                           </button>
                           {card && <span className={`box-dots b${card.box}`} aria-label={`En tu repaso: nivel ${card.box} de 7`} />}
+                          {card && card.due <= Date.now() && <span className="due-today">toca hoy</span>}
                         </div>
                       </li>
                     )
@@ -424,7 +426,7 @@ function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b'; onExit
                 </div>
               ))
             ) : (
-              <p className="muted">Hasta aquí llega lo que cubre la biblioteca en esta línea.</p>
+              <p className="muted">Hasta aquí llega la biblioteca en esta línea: a partir de aquí, sigue el plan de la apertura.</p>
             )}
             <button className="btn primary" onClick={restart}>
               <RotateCcw size={18} strokeWidth={1.5} /> Otra variante
