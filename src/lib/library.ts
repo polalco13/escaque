@@ -639,29 +639,106 @@ export const LIBRARY: Opening[] = [
     side: 'b',
     family: 'd4',
     freq: 2,
-    summary: '1.d4 Nf6 2.c4 g6: dejas que blancas ocupen el centro y luego lo atacas con …e5. El mismo esquema casi contra todo.',
+    summary:
+      '1.d4 Nf6 2.c4 g6: dejas que blancas ocupen el centro y luego lo atacas con …e5. El mismo esquema casi contra todo, y un ataque al rey cuando el centro se cierra.',
     plans: {
-      w: 'Ocupa el centro con c4, e4 y d4 y gana espacio en el flanco de dama.',
-      b: 'Fianchetto, enroque, …d6 y …e5. Si el centro se cierra, ataca en el flanco de rey con …f5.',
+      w: 'Ocupa el centro con c4, e4 y d4, y ataca en el flanco de dama con b4 y c5.',
+      b: 'Fianchetto, enroque, …d6 y …e5. Si blancas cierran el centro con d5, ataca al rey con …f5, …f4 y …g5.',
     },
-    lines: [
+    ideas: [
       {
-        name: 'Clásica',
-        as: 'b',
-        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 {Ataca el centro.} 7.O-O Nc6 8.d5 Ne7 {El caballo va hacia el flanco de rey para apoyar …f5.}',
-        idea: 'Cuando blancas cierran con d5, tu plan es …Ne7, …Nd7 y …f5.',
+        title: 'El esquema',
+        at: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O',
+        text: 'Alfil a g7, enroque y …d6. Dejas que blancas pongan tres peones en el centro: no es un descuido, es el plan. El alfil de g7 los mira desde lejos y en cuanto puedas los vas a atacar.',
       },
       {
-        name: 'Fianchetto blanco',
+        title: 'La ruptura …e5',
+        at: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5',
+        text: 'Con …e5 discutes el centro y abres la diagonal del alfil de c8. Contra casi todo lo que haga blancas, esta es tu jugada: si cambian en e5, el final es igual; si cierran con d5, empieza tu ataque.',
+      },
+      {
+        title: 'Si cierran con d5: …f5',
+        at: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Nd3 f5',
+        text: 'Con el centro cerrado, el caballo se va a e7, el otro a d7 para dejar paso al peón f, y …f5. Tu ataque va contra el rey blanco.',
+      },
+      {
+        title: 'Carrera de ataques',
+        at: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7 Nd3 f5 Bd2 Nf6 f3 f4 g4 g5',
+        text: 'Blancas atacan en el flanco de dama (c5, cxd6) y tú en el de rey (…g4, …h5, …Ng6). No pierdas tiempo defendiendo el otro lado: gana quien llega antes al rey.',
+      },
+      {
+        title: 'Contra el Londres y los sistemas tranquilos',
+        at: 'd4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6 h3 c5',
+        text: 'Si blancas no juegan c4, el esquema es el mismo: …g6, …Bg7, enroque y …d6. Luego golpea el centro con …c5 (o …e5 si tienes la casilla preparada).',
+      },
+    ],
+    lines: [
+      {
+        // El nombre es el id de la tarjeta de repaso: no cambiarlo (es el ataque Mar del Plata).
+        name: 'Clásica',
         as: 'b',
-        pgn: '1.d4 Nf6 2.c4 g6 3.Nf3 Bg7 4.g3 O-O 5.Bg2 d6 6.O-O Nbd7 7.Nc3 e5 8.e4 c6',
-        idea: 'Mismo esquema: …d6, …Nbd7 y …e5. Luego …c6 y …Qb6 o …Re8.',
+        pgn: '1.d4 Nf6 2.c4 g6 {El alfil irá a g7, apuntando al centro.} 3.Nc3 Bg7 4.e4 d6 {No discutas e4 todavía: prepara …e5.} 5.Nf3 O-O 6.Be2 e5! {La ruptura de la India de Rey: golpea d4.} 7.O-O Nc6 {Más presión sobre d4.} 8.d5 {Blancas cierran el centro.} Ne7 {El caballo se va al flanco de rey, donde vas a atacar.} 9.Ne1 Nd7 {Deja libre el peón f para jugar …f5.} 10.Nd3 f5! {Empieza el ataque.} 11.Bd2 Nf6 12.f3 f4 {Gana espacio y encierra al alfil de d2.} 13.g4 g5! {Los peones avanzan: siguen …h5, …Ng6 y …Rf7.}',
+        idea: 'Blancas atacan en el flanco de dama y tú en el de rey (…f5, …f4, …g5, …g4). Gana quien llega antes: no pierdas tiempo defendiendo el otro lado.',
+      },
+      {
+        name: 'Si blancas juegan 9.c5 demasiado pronto',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 7.O-O Nc6 8.d5 Ne7 9.c5? {Sin preparar con b4, el peón de c5 se puede comer.} dxc5! {Un peón más: blancas tendrán que buscar compensación.}',
+        idea: 'c5 es el plan de blancas, pero necesita b4 antes. Si lo juegan sin preparar, cómete el peón.',
+      },
+      {
+        name: 'Clásica: blancas cierran con 7.d5',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 7.d5 a5 {Frena b4 y deja la casilla c5 para tu caballo.} 8.Bg5 h6 {Pregunta al alfil.} 9.Bh4 Na6 {Camino de c5.} 10.Nd2 Qe8 {Quita la clavada del caballo de f6.} 11.O-O Nh7 12.a3 f5 {La ruptura de siempre.}',
+        idea: 'Contra d5 temprano: …a5 para frenar b4, el caballo a c5 y, cuando puedas, …f5.',
+      },
+      {
+        name: 'Clásica: cambio de damas 7.dxe5',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.Be2 e5 7.dxe5 dxe5 8.Qxd8 Rxd8 {Sin damas no hay ataque, pero tampoco problemas.} 9.Bg5 Re8 {La torre defiende e5.} 10.Nd5 Nxd5 11.cxd5 c6 12.Bc4 cxd5 13.Bxd5 Nd7 {Igualdad: tu alfil de g7 será bueno en el final.}',
+        idea: 'El cambio de damas no da nada a blancas: defiende e5 con la torre, cambia caballos y el final está igualado.',
+      },
+      {
+        name: 'Si blancas empujan 6.e5',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Nf3 O-O 6.e5? {Empuja antes de tiempo: el peón se quedará flojo.} dxe5! 7.dxe5?! Qxd1+ 8.Nxd1 Ng4! {Ataca e5 y no hay forma buena de defenderlo.} 9.Bf4 Nc6 {El peón de e5 cae: te quedas con uno de más.}',
+        idea: 'Si blancas empujan e5 sin apoyo, cambia en e5, cambia damas y ataca el peón con …Ng4 y …Nc6.',
       },
       {
         name: 'Sämisch 5.f3',
         as: 'b',
-        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.f3 O-O 6.Be3 e5 7.Nge2 c6 8.Qd2 Nbd7',
-        idea: 'Contra f3, …e5 igual. Si blancas enrocan largo, ataca con …b5.',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.f3 {Refuerza e4 y prepara Be3, Qd2 y g4.} O-O 6.Be3 e5 7.d5 Nh5 {Mira a f4 y deja paso al peón f.} 8.Qd2 f5 {La ruptura de siempre.} 9.O-O-O Nd7 {Con los reyes en lados opuestos, también puedes atacar con …a6 y …b5.}',
+        idea: 'Contra f3 también …e5. Si blancas cierran con d5, …Nh5 y …f5; si enrocan largo, ataca su rey con los peones del flanco de dama.',
+      },
+      {
+        name: 'Contra los Cuatro Peones (5.f4)',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.f4 {Mucho centro… y mucho que defender.} O-O 6.Nf3 c5! {Golpea d4 antes de que blancas se organicen.} 7.d5 e6 {Abre la columna e.} 8.Be2 exd5 9.cxd5 Re8 {La torre presiona e4.}',
+        idea: 'Contra tanto centro, golpéalo enseguida con …c5 y …e6. La torre en e8 apunta a e4 y el alfil de g7 respira.',
+      },
+      {
+        name: 'Averbakh (5.Be2 y 6.Bg5)',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nc3 Bg7 4.e4 d6 5.Be2 O-O 6.Bg5 {Clava el caballo y frena …e5.} c5 {Golpea d4 por el otro lado.} 7.d5 h6 8.Be3 e6 9.Qd2 exd5 10.exd5 Kh7 {El rey sale de la diagonal del alfil; luego …Re8.}',
+        idea: 'Si el alfil de g5 frena …e5, ataca el centro con …c5 y …e6.',
+      },
+      {
+        name: 'Fianchetto blanco',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.c4 g6 3.Nf3 Bg7 4.g3 O-O 5.Bg2 d6 6.O-O Nbd7 {El caballo apoya …e5.} 7.Nc3 e5 8.e4 c6 {Da aire a la dama y prepara …Qb6.} 9.h3 Qb6',
+        idea: 'Mismo esquema: …d6, …Nbd7 y …e5. Luego …c6 y …Qb6 o …Re8.',
+      },
+      {
+        name: 'Contra el Londres (2.Bf4)',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.Bf4 {El Londres: muy común a tu nivel.} g6 3.e3 Bg7 4.Nf3 O-O 5.Be2 d6 6.h3 c5! {Golpea d4: el alfil de f4 ya no defiende b2.} 7.O-O Qb6 {Ataca b2 y d4. Ojo: si blancas juegan Nbd2, no te comas b2, porque Nc4 te complica.} 8.Qc1 Be6 9.c3 cxd4 10.exd4 Nc6 {Desarrollo cómodo y presión en la columna c.}',
+        idea: 'Contra el Londres, el mismo esquema y …c5 con …Qb6: el alfil de f4 dejó b2 sin defensa.',
+      },
+      {
+        name: 'Contra el Colle (2.Nf3 y e3)',
+        as: 'b',
+        pgn: '1.d4 Nf6 2.Nf3 g6 3.e3 Bg7 4.Bd3 O-O 5.O-O d6 6.c3 Nbd7 7.e4 e5 {El esquema de siempre: …d6, …Nbd7 y …e5.} 8.Re1 Re8',
+        idea: 'Contra los sistemas tranquilos no cambies nada: enroca, …d6, …Nbd7 y …e5.',
       },
     ],
   },
@@ -708,6 +785,17 @@ export function treeOf(op: Opening): TreeNode {
   return t
 }
 
+/** Líneas por sesión de estudio: las que aún no sabes primero; si ya las sabes todas, se repasan. */
+const LINES_PER_SESSION = 4
+
+/** Las líneas de una sesión de estudio: las de tu bando que aún no has aprendido, en el orden de la biblioteca. */
+export function sessionLines(op: Opening, cards: Record<string, unknown>): { id: string; learn: boolean }[] {
+  const ids = op.lines.filter((l) => l.as === op.side && l.kind !== 'trap').map((l) => libLineId(op, l.name))
+  const fresh = ids.filter((id) => !cards[id])
+  const pick = fresh.length ? fresh : ids
+  return pick.slice(0, LINES_PER_SESSION).map((id) => ({ id, learn: !cards[id] }))
+}
+
 /** Id estable de una línea de la biblioteca para el repaso espaciado: «lib:<apertura>:<línea>». */
 export const libLineId = (op: Opening, name: string) => `lib:${op.id}:${slug(name)}`
 
@@ -734,6 +822,6 @@ export const ROUTE = [
   { title: 'Defiéndete de los ataques rápidos', text: 'Mate del pastor y las trampas más comunes. Es lo que más partidas decide a tu nivel.', ids: ['pastor'] },
   { title: 'Una apertura con blancas', text: 'Italiana (si te gusta atacar) o Londres (si prefieres un plan fijo).', ids: ['italiana', 'londres'] },
   { title: 'Una defensa contra 1.e4', text: '…e5 (estudia la Italiana y el Mate del pastor desde el lado negro) o la Caro-Kann si quieres algo sólido.', ids: ['italiana', 'caro-kann'] },
-  { title: 'Una defensa contra 1.d4', text: 'Gambito de Dama Rehusado: …d5 y …e6, con su versión contra el Londres.', ids: ['gambito-dama'] },
+  { title: 'Una defensa contra 1.d4', text: 'Gambito de Dama Rehusado (…d5 y …e6, sólido) o la India de Rey (…g6, …d6 y …e5, para atacar), las dos con su versión contra el Londres.', ids: ['gambito-dama', 'india-rey'] },
   { title: 'Lo que te van a jugar', text: 'Siciliana, Francesa, Gambito de Rey, Stafford: no hace falta jugarlas, sí saber contestarlas.', ids: ['siciliana', 'francesa', 'gambito-rey', 'petrov'] },
 ]

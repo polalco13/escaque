@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { LIBRARY, libLine, libLineId, openingById, treeOf } from './library'
+import { LIBRARY, libLine, libLineId, openingById, sessionLines, treeOf } from './library'
 import { nodeAt, parsePgn, slug, type TreeNode } from './tree'
 import { schedule, todayQueue } from './openings'
 
@@ -16,6 +16,7 @@ describe('biblioteca de aperturas', () => {
 
   it('las jugadas que definen cada apertura existen en su árbol', () => {
     for (const op of LIBRARY) expect(nodeAt(treeOf(op), op.start), op.name).not.toBeNull()
+    for (const op of LIBRARY) for (const idea of op.ideas ?? []) expect(nodeAt(treeOf(op), idea.at), `${op.name}: ${idea.title}`).not.toBeNull()
   })
 
   it('ids de aperturas y de líneas únicos', () => {
@@ -81,5 +82,34 @@ describe('biblioteca de aperturas', () => {
     expect(q.review).toContain(id)
     // Una tarjeta de una línea que ya no existe no rompe nada.
     expect(todayQueue([], { 'lib:borrada:x': card }, now).review).toEqual([])
+  })
+})
+
+describe('sesión de estudio', () => {
+  const kid = openingById('india-rey')!
+
+  it('trae primero las líneas de negras que aún no sabes, sin trampas', () => {
+    const items = sessionLines(kid, {})
+    expect(items).toHaveLength(4)
+    expect(items.every((i) => i.learn)).toBe(true)
+    for (const i of items) expect(libLine(i.id)?.color, i.id).toBe('b')
+  })
+
+  it('salta las que ya están en el repaso y, si las sabes todas, las repasa', () => {
+    const first = sessionLines(kid, {})
+    const cards = Object.fromEntries(first.map((i) => [i.id, {}]))
+    const second = sessionLines(kid, cards)
+    expect(second.some((i) => cards[i.id])).toBe(false)
+    const all = Object.fromEntries(kid.lines.map((l) => [libLineId(kid, l.name), {}]))
+    expect(sessionLines(kid, all).every((i) => !i.learn)).toBe(true)
+  })
+
+  it('las tarjetas de repaso que ya existían siguen encontrando su línea', () => {
+    for (const id of ['lib:india-rey:clasica', 'lib:india-rey:fianchetto-blanco', 'lib:india-rey:samisch-5-f3']) expect(libLine(id), id).not.toBeNull()
+  })
+
+  it('la India de Rey tiene ideas, líneas y errores de blancas que castigar', () => {
+    expect(kid.ideas?.length).toBeGreaterThanOrEqual(4)
+    expect(kid.lines.filter((l) => l.as === 'b').length).toBeGreaterThanOrEqual(10)
   })
 })

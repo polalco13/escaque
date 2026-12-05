@@ -3289,3 +3289,37 @@ select {
   font-style: italic;
   opacity: 0.75;
 }
+
+/* Sesión de estudio de una apertura */
+.study-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-step.current {
+  border-color: var(--accent);
+}
+
+.train-icon.done {
+  background: rgba(127, 194, 138, 0.14);
+  color: var(--good);
+}
+
+.study-cta {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .study-cta {
+    grid-column: 2;
+  }
+
+  .study-cta:empty {
+    display: none;
+  }
+}

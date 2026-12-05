@@ -1,5 +1,5 @@
 // Revisión de la biblioteca con Stockfish (lenta, no va en `npm test`):
-//   ENGINE=1 npx vitest run src/lib/library.engine.test.ts
+//   ENGINE=1 npx vitest run src/lib/library.engine.test.ts   (ONLY=india-rey para una sola apertura)
 // Señala jugadas recomendadas que pierden mucho, «errores» que no lo son y trampas que no ganan.
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -44,7 +44,8 @@ describe.skipIf(!process.env.ENGINE)('biblioteca revisada con Stockfish', () => 
   it('no hay jugadas sospechosas', { timeout: 30 * 60 * 1000 }, async () => {
     const sf = engine()
     const issues: string[] = []
-    for (const op of LIBRARY) {
+    // ONLY=<id> revisa una sola apertura.
+    for (const op of LIBRARY.filter((o) => !process.env.ONLY || o.id === process.env.ONLY)) {
       const root = treeOf(op)
       const learners = (n: TreeNode) => new Set(n.lines.map((i) => op.lines[i].as))
       const visit = async (parent: TreeNode) => {

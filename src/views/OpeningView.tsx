@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   Eye,
+  GraduationCap,
   Loader2,
   RotateCcw,
   Swords,
@@ -20,6 +21,7 @@ import { evaluateMove, type MoveEval } from '../lib/practice'
 import { MarkTag } from '../components/Marks'
 import { arrowsFor, COLOR, kindOf } from '../lib/marks'
 import { Practice } from './OpeningPractice'
+import { OpeningSession } from './OpeningSession'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { DrillSession, type Item } from './Openings'
@@ -85,6 +87,7 @@ function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' |
   const [tab, setTab] = useState<Tab>('explore')
   const [drill, setDrill] = useState<Item[] | null>(null)
   const [practice, setPractice] = useState<'w' | 'b' | null>(null)
+  const [session, setSession] = useState(false)
 
   const node = nodeAt(root, path) ?? root
   const steps = trail(root, path)
@@ -101,7 +104,7 @@ function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' |
   // Las flechas del teclado solo mueven el explorador cuando se ve (no durante un repaso o una práctica).
   const keys = useRef({ back, forward, active: true })
   useEffect(() => {
-    keys.current = { back, forward, active: !drill && !practice }
+    keys.current = { back, forward, active: !drill && !practice && !session }
   })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -116,6 +119,7 @@ function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' |
   const turn = sideOf(node)
   if (drill) return <DrillSession items={drill} onClose={() => setDrill(null)} />
   if (practice) return <Practice op={op} color={practice} onExit={() => setPractice(null)} />
+  if (session) return <OpeningSession op={op} onExit={() => setSession(false)} />
 
   const onMove = (from: string, to: string) => {
     if (from === to) return false
@@ -190,6 +194,11 @@ function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' |
       <aside className="play-side card">
         <p className="eyebrow">{op.side === 'w' ? `Con blancas · 1.${op.family}` : `Con negras contra 1.${op.family}`}</p>
         <h2 className="puzzle-prompt">{op.name}</h2>
+        {op.ideas && (
+          <button className="btn primary" onClick={() => setSession(true)}>
+            <GraduationCap size={18} strokeWidth={1.5} /> Sesión de estudio
+          </button>
+        )}
         <div className="segmented" role="radiogroup" aria-label="Sección">
           {(
             [

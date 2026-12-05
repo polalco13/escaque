@@ -22,12 +22,22 @@ import { addXp, XP } from '../lib/xp'
 export type Item = { id: string; learn: boolean }
 
 /** Una tanda de líneas: las nuevas se aprenden con pistas y vuelven a salir sin ellas; las demás se repasan. */
-export function DrillSession({ items: start, onClose }: { items: Item[]; onClose: () => void }) {
+export function DrillSession({
+  items: start,
+  onClose,
+  onFinish,
+  finishLabel,
+}: {
+  items: Item[]
+  onClose: () => void
+  /** Al terminar la tanda (no al salir a medias). Por defecto, `onClose`. */
+  onFinish?: () => void
+  finishLabel?: string
+}) {
   const [session, setSession] = useState({ items: start, i: 0, results: [] as boolean[] })
   const item = session.items[session.i]
-  if (!item) return <Summary results={session.results} onClose={onClose} />
-  const info = lineInfo(item.id)
-  if (!info) return <Summary results={session.results} onClose={onClose} />
+  const info = item && lineInfo(item.id)
+  if (!item || !info) return <Summary results={session.results} onClose={onFinish ?? onClose} label={finishLabel} />
   return (
     <LineDrill
       key={`${session.i}-${item.id}`}
@@ -404,7 +414,7 @@ function LineDrill({
   )
 }
 
-function Summary({ results, onClose }: { results: boolean[]; onClose: () => void }) {
+function Summary({ results, onClose, label = 'Volver al repertorio' }: { results: boolean[]; onClose: () => void; label?: string }) {
   const ok = results.filter(Boolean).length
   return (
     <div className="page narrow center">
@@ -415,7 +425,7 @@ function Summary({ results, onClose }: { results: boolean[]; onClose: () => void
       <h1>{ok === results.length ? 'Sin un fallo' : 'Líneas sin fallos'}</h1>
       <p className="muted">Las que has fallado volverán a salir pronto; las demás, dentro de unos días.</p>
       <button className="btn primary big" onClick={onClose}>
-        <RotateCcw size={20} strokeWidth={1.5} /> Volver al repertorio
+        <RotateCcw size={20} strokeWidth={1.5} /> {label}
       </button>
     </div>
   )

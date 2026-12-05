@@ -22,23 +22,46 @@ function shuffle<T>(xs: T[]) {
 }
 
 // La tanda en curso sobrevive a ir al explorador y volver (la vista se desmonta por el camino).
+// Una tanda guardada por cada lista (toda la biblioteca o una sola apertura), para que no se pisen.
 type Saved = { round: Item[]; i: number; results: boolean[] }
-let saved: Saved | null = null
+const saved = new Map<string, Saved>()
 
 /** Puzzles de la biblioteca: el rival acaba de cometer un error típico de apertura y tú lo castigas. */
-export function Punish({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string, at: string, as: 'w' | 'b') => void }) {
-  const all = useMemo(() => punishPositions(), [])
-  const [start] = useState(() => (saved && saved.i < saved.round.length ? saved : null))
+export function Punish({
+  onBack,
+  onOpen,
+  only,
+  onDone,
+}: {
+  onBack: () => void
+  /** Sin él, no se ofrece ir al explorador (p. ej. dentro de una sesión de estudio). */
+  onOpen?: (id: string, at: string, as: 'w' | 'b') => void
+  /** Solo las posiciones de esta apertura. */
+  only?: string
+  /** Al terminar la tanda. */
+  onDone?: () => void
+}) {
+  const key = only ?? ''
+  const all = useMemo(() => punishPositions().filter((p) => !only || p.op.id === only), [only])
+  const [start] = useState(() => {
+    const s = saved.get(key)
+    return s && s.i < s.round.length ? s : null
+  })
   const [round, setRound] = useState(() => start?.round ?? shuffle(all).slice(0, ROUND))
   const [i, setI] = useState(start?.i ?? 0)
   const [results, setResults] = useState<boolean[]>(start?.results ?? [])
   useEffect(() => {
-    saved = { round, i, results }
-  }, [round, i, results])
+    saved.set(key, { round, i, results })
+  }, [key, round, i, results])
   const [state, setState] = useState<'ask' | 'wrong' | 'solved'>('ask')
   const [hint, setHint] = useState(false)
   const [played, setPlayed] = useState<TreeNode | null>(null)
   const item: Item | undefined = round[i]
+  const finished = !item
+  useEffect(() => {
+    if (finished) onDone?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished])
 
   const restart = () => {
     setRound(shuffle(all).slice(0, ROUND))
@@ -59,14 +82,15 @@ export function Punish({ onBack, onOpen }: { onBack: () => void; onOpen: (id: st
         </p>
         <h1>{ok === results.length ? 'Ni un error sin castigo' : ok >= results.length / 2 ? 'Buen ojo' : 'A repasar las trampas'}</h1>
         <p className="muted">
-          Cada posición sale de una trampa o un error típico de la biblioteca. Hay {all.length} distintas: cada tanda coge{' '}
-          {ROUND} al azar.
+          {all.length > ROUND
+            ? `Cada posición sale de una trampa o un error típico de la biblioteca. Hay ${all.length} distintas: cada tanda coge ${ROUND} al azar.`
+            : 'Cada posición sale de una trampa o un error típico de esta apertura.'}
         </p>
         <button className="btn primary big" onClick={restart}>
           <RotateCcw size={20} strokeWidth={1.5} /> Otra tanda
         </button>
         <button className="btn ghost" onClick={onBack}>
-          Volver a la biblioteca
+          {only ? 'Volver' : 'Volver a la biblioteca'}
         </button>
       </div>
     )
@@ -155,16 +179,18 @@ export function Punish({ onBack, onOpen }: { onBack: () => void; onOpen: (id: st
             <button className="btn primary" onClick={next}>
               Siguiente <ArrowRight size={18} strokeWidth={1.5} />
             </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                // Al volver, se sigue por la siguiente: esta ya está contada.
-                saved = { round, i: i + 1, results }
-                onOpen(item.op.id, item.node.id, item.color)
-              }}
-            >
-              Ver la línea en el explorador
-            </button>
+            {onOpen && (
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  // Al volver, se sigue por la siguiente: esta ya está contada.
+                  saved.set(key, { round, i: i + 1, results })
+                  onOpen(item.op.id, item.node.id, item.color)
+                }}
+              >
+                Ver la línea en el explorador
+              </button>
+            )}
           </>
         )}
         {state === 'ask' && !hint && (

@@ -29,6 +29,8 @@ export type Opening = {
   freq: 1 | 2 | 3
   summary: string
   plans: { w: string; b: string }
+  /** Las ideas clave, para la sesión de estudio: cada una con la posición (camino en el árbol) que la ilustra. */
+  ideas?: { title: string; text: string; at: string }[]
   lines: LibLine[]
 }
 

@@ -37,7 +37,18 @@ function advance(pos: Pos, uci: string, byMe: boolean): Pos {
  * Practicar una apertura contra un rival de un Elo dado. En el libro tienes que encontrar sus jugadas; si el rival
  * (o tú) se sale, Stockfish juzga tus jugadas hasta la jugada 10, como en una partida de verdad.
  */
-export function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b'; onExit: () => void }) {
+export function Practice({
+  op,
+  color,
+  onExit,
+  onDone,
+}: {
+  op: Opening
+  color: 'w' | 'b'
+  onExit: () => void
+  /** Cuando termina una partida (la sesión de estudio lo usa para marcar el paso). */
+  onDone?: () => void
+}) {
   const s = useStore()
   const [level, setLevel] = useState<Level>(() => levelFor(estimate(s)?.r))
   const root = treeOf(op)
@@ -120,6 +131,8 @@ export function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b';
     if (!done || paid.current === round) return
     paid.current = round
     addXp(mistakes ? XP.openingFailed : XP.openingPerfect)
+    onDone?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, round, mistakes])
 
   const miss = (text: string, arrows: Arrow[]) => {
