@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Search } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Search, Swords } from 'lucide-react'
 import { LIBRARY, libLineId, openingById, ROUTE, treeOf } from '../lib/library'
-import { countOf, nodeAt, type Opening } from '../lib/tree'
+import { countOf, moveLabel, nodeAt, type Opening } from '../lib/tree'
+import { bookReport, punishPositions, type Finding } from '../lib/insights'
 import { useStore } from '../lib/store'
 import { fig } from '../lib/notation'
 import { MiniBoard } from '../components/MiniBoard'
@@ -30,8 +31,32 @@ const norm = (s: string) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
 
-export function Library({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string) => void }) {
+const FINDING: Record<Finding['kind'], (f: Finding) => string> = {
+  left: (f) => `Te saliste del libro con ${fig(f.played)}.`,
+  fell: (f) => `Caíste en un error conocido: ${fig(f.played)}.`,
+  missed: (f) => `El rival se equivocó y no lo castigaste: jugaste ${fig(f.played)}.`,
+  punished: (f) => `El rival se equivocó y lo castigaste con ${fig(f.played)}.`,
+}
+
+// Lo que más ayuda primero: errores tuyos, luego salidas del libro; los castigos bien hechos, al final.
+const RANK = { fell: 0, missed: 1, left: 2, punished: 3 } as const
+
+const shortDate = (ts: number) => new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'short' })
+
+type Props = {
+  onBack: () => void
+  onOpen: (id: string, at?: string, as?: 'w' | 'b') => void
+  onPunish: () => void
+}
+
+export function Library({ onBack, onOpen, onPunish }: Props) {
   const s = useStore()
+  const punishCount = useMemo(() => punishPositions().length, [])
+  const report = useMemo(() => bookReport(s.games), [s.games])
+  const findings = useMemo(
+    () => [...report.findings].sort((a, b) => RANK[a.kind] - RANK[b.kind] || b.ts - a.ts).slice(0, 5),
+    [report],
+  )
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
 
@@ -82,6 +107,68 @@ export function Library({ onBack, onOpen }: { onBack: () => void; onOpen: (id: s
           castigar las trampas, se llega a 1500.
         </p>
       </section>
+
+      <button className="card train-card" onClick={onPunish}>
+        <span className="train-icon">
+          <Swords size={22} strokeWidth={1.5} />
+        </span>
+        <span className="eg-main">
+          <strong>Castiga el error</strong>
+          <span className="muted">
+            {punishCount} posiciones justo después de una trampa o un error típico. Encuentra la jugada que lo castiga.
+          </span>
+        </span>
+        <ChevronRight size={20} strokeWidth={1.5} className="muted" />
+      </button>
+
+      {report.faced.length > 0 && (
+        <section className="card stack">
+          <h3>En tus partidas</h3>
+          <ul className="faced">
+            {report.faced.slice(0, 6).map((f) => (
+              <li key={f.op.id}>
+                <button className="chip-btn" onClick={() => onOpen(f.op.id)}>
+                  {f.op.name}
+                </button>
+                <span className="muted">
+                  {[
+                    `${f.games} ${f.games === 1 ? 'partida' : 'partidas'}`,
+                    f.wins && `${f.wins} ${f.wins === 1 ? 'ganada' : 'ganadas'}`,
+                    f.draws && `${f.draws} tablas`,
+                    f.losses && `${f.losses} ${f.losses === 1 ? 'perdida' : 'perdidas'}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {findings.length > 0 && (
+            <>
+              <p className="fine">Dónde se separaron tus últimas partidas del libro. Toca una para verla en el explorador.</p>
+              <ul className="findings">
+                {findings.map((f) => (
+                  <li key={`${f.gameId}-${f.node.id}-${f.kind}`}>
+                    <button
+                      className={`finding k-${f.kind}`}
+                      onClick={() => {
+                        const g = s.games.find((x) => x.id === f.gameId)
+                        onOpen(f.op.id, f.node.id, g?.color)
+                      }}
+                    >
+                      <span className="finding-text">
+                        <strong>{f.op.name}</strong>
+                        {f.node.ply ? <> tras {fig(moveLabel(f.node))}</> : null}. {FINDING[f.kind](f)}
+                      </span>
+                      <span className="muted finding-date">{shortDate(f.ts)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <div className="lib-tools">
         <div className="segmented" role="radiogroup" aria-label="Bando">

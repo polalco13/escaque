@@ -1374,6 +1374,11 @@ a.icon-btn {
   .eg-card .meta {
     grid-column: 2;
   }
+
+  /* La flecha de «entrar» caería sola en otra fila: toda la tarjeta ya es el botón. */
+  .train-card > .lucide-chevron-right {
+    display: none;
+  }
 }
 
 /* ————————————————————————————————————————————————
@@ -3180,4 +3185,93 @@ select {
   color: var(--accent);
   font-size: 13px;
   font-weight: 500;
+}
+
+/* ¿Y si juego otra? */
+.probe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.probe p {
+  margin: 0;
+}
+
+/* En tus partidas */
+.faced {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.faced li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.faced .chip-btn {
+  white-space: nowrap;
+}
+
+.findings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finding {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.12s;
+}
+
+.finding:active {
+  transform: scale(0.99);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finding:hover {
+    border-color: var(--accent);
+  }
+}
+
+.finding.k-fell,
+.finding.k-missed {
+  border-color: rgba(224, 108, 96, 0.35);
+}
+
+.finding.k-punished {
+  border-color: rgba(127, 194, 138, 0.35);
+}
+
+.finding-date {
+  flex-shrink: 0;
+  font-size: 13px;
 }

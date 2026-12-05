@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Chess } from 'chess.js'
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -9,17 +10,22 @@ import {
   ChevronsLeft,
   Eye,
   Lightbulb,
+  Loader2,
   RotateCcw,
   Swords,
   TriangleAlert,
   X,
 } from 'lucide-react'
 import { Board } from '../components/Board'
+import { Explain } from '../components/Explain'
+import { Engine, EngineError, MATE_SCORE } from '../lib/engine'
+import { uciToSan } from '../lib/analysis'
+import { verdictOf, type Verdict } from '../lib/insights'
 import { Focus } from '../components/Focus'
 import { RevealParent } from '../components/Reveal'
 import { DrillSession, type Item } from './Openings'
 import { libLineId, openingById, treeOf } from '../lib/library'
-import { goodReplies, judge, nodeAt, opponentChoices, pathOf, pickOpponent, trail, type Opening, type TreeNode } from '../lib/tree'
+import { goodReplies, judge, moveLabel, nodeAt, opponentChoices, pathOf, pickOpponent, trail, type Opening, type TreeNode } from '../lib/tree'
 import { useStore } from '../lib/store'
 import { fig } from '../lib/notation'
 import { play as sound } from '../lib/sound'
@@ -31,8 +37,47 @@ const COLOR = { good: 'rgba(127,194,138,.9)', dubious: 'rgba(235,154,74,.9)', ba
 const kindOf = (n: TreeNode) => (n.mark === '?' ? 'bad' : n.mark === '?!' ? 'dubious' : 'good')
 const arrowsFor = (nodes: TreeNode[]) => nodes.map((c) => ({ startSquare: c.from, endSquare: c.to, color: COLOR[kindOf(c)] }))
 
-/** «3.♗c4» para las de blancas y «3…♞f6» para las de negras. */
-const moveLabel = (n: TreeNode) => `${Math.ceil(n.ply / 2)}${n.ply % 2 ? '.' : '…'}${fig(n.san)}`
+
+// ——— ¿Y si juego otra? Una jugada fuera del libro se juzga con Stockfish ———
+
+type ProbeResult = { verdict: Verdict; best: string | null; bestUci: string | null }
+type Probe = { san: string; uci: string; from: string; to: string; fen: string; mover: 'w' | 'b'; result?: ProbeResult; failed?: boolean }
+
+let engine: Engine | null = null
+
+/**
+ * Juzga una jugada fuera del libro. `stale` dice si ya no hace falta (el usuario ha hecho otra cosa): entonces las
+ * búsquedas en cola se saltan y devuelve null, para que la última jugada no espere a las anteriores.
+ */
+async function probeMove(fenBefore: string, uci: string, mover: 'w' | 'b', stale: () => boolean, retry = true): Promise<ProbeResult | null> {
+  engine ??= new Engine()
+  const e = engine
+  try {
+    const opts = { timeoutMs: 15_000, skip: stale }
+    const best = await e.search(fenBefore, 'depth 12', opts)
+    if (best.skipped) return null
+    const c = new Chess(fenBefore)
+    c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+    let afterCp = 0
+    if (c.isCheckmate()) afterCp = mover === 'w' ? MATE_SCORE : -MATE_SCORE
+    else if (!c.isGameOver()) {
+      const after = await e.search(c.fen(), 'depth 12', opts)
+      if (after.skipped) return null
+      afterCp = after.cp
+    }
+    return { verdict: verdictOf(best.cp, afterCp, mover), bestUci: best.best, best: uciToSan(fenBefore, best.best) }
+  } catch (err) {
+    if (stale()) return null
+    // Si otro análisis cerró el motor mientras este esperaba en la cola, se prueba una vez con uno nuevo.
+    if (engine !== e && retry && err instanceof EngineError && err.message === 'terminated') return probeMove(fenBefore, uci, mover, stale, false)
+    // Motor colgado: se cierra y el siguiente intento abre otro.
+    if (engine === e) engine = null
+    e.terminate({ fail: true })
+    throw err
+  }
+}
+
+const PROBE_MARK = { good: 'key', dubious: 'dubious', bad: 'bad' } as const
 
 function MarkTag({ n }: { n: TreeNode }) {
   if (n.mark === '?') return <span className="mark bad">Error</span>
@@ -41,7 +86,7 @@ function MarkTag({ n }: { n: TreeNode }) {
   return null
 }
 
-export function OpeningView({ id, onBack }: { id: string; onBack: () => void }) {
+export function OpeningView({ id, at, as, onBack }: { id: string; at?: string; as?: 'w' | 'b'; onBack: () => void }) {
   const op = openingById(id)
   if (!op)
     return (
@@ -52,16 +97,17 @@ export function OpeningView({ id, onBack }: { id: string; onBack: () => void }) 
         </button>
       </div>
     )
-  return <Explorer op={op} onBack={onBack} />
+  return <Explorer op={op} at={at} as={as} onBack={onBack} />
 }
 
-function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
+function Explorer({ op, at, as, onBack }: { op: Opening; at?: string; as?: 'w' | 'b'; onBack: () => void }) {
   const s = useStore()
   const root = treeOf(op)
-  const [path, setPath] = useState(op.start)
-  const [flip, setFlip] = useState(op.side === 'b')
+  const [path, setPath] = useState(() => (at && nodeAt(root, at) ? at : op.start))
+  const [flip, setFlip] = useState((as ?? op.side) === 'b')
+  const [probe, setProbe] = useState<Probe | null>(null)
+  const probeId = useRef(0)
   const [tab, setTab] = useState<Tab>('explore')
-  const [msg, setMsg] = useState<string | null>(null)
   const [drill, setDrill] = useState<Item[] | null>(null)
   const [practice, setPractice] = useState<'w' | 'b' | null>(null)
 
@@ -69,7 +115,8 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
   const steps = trail(root, path)
   const goTo = (id: string) => {
     setPath(id)
-    setMsg(null)
+    setProbe(null)
+    probeId.current++
   }
   const back = () => goTo(steps.length > 1 ? steps[steps.length - 2].id : '')
   // «Adelante» sigue la jugada buena más jugada.
@@ -91,6 +138,7 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const turn = sideOf(node)
   if (drill) return <DrillSession items={drill} onClose={() => setDrill(null)} />
   if (practice) return <Practice op={op} color={practice} onExit={() => setPractice(null)} />
 
@@ -98,14 +146,26 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
     if (from === to) return false
     const v = judge(node, from, to)
     if (v.kind === 'offbook') {
-      setMsg(node.children.length ? 'Esa jugada no está en esta apertura. Prueba una de las flechas.' : 'Aquí acaban las líneas de esta apertura.')
+      // No está en el libro: Stockfish dice si es jugable o un error (la jugada no se hace).
+      let m
+      try {
+        m = new Chess(node.fen).move({ from, to, promotion: 'q' })
+      } catch {
+        return false
+      }
+      const p: Probe = { san: m.san, uci: from + to + (m.promotion ?? ''), from, to, fen: node.fen, mover: turn }
+      const t = ++probeId.current
+      setProbe(p)
+      const stale = () => probeId.current !== t
+      probeMove(p.fen, p.uci, p.mover, stale)
+        .then((result) => result && !stale() && setProbe({ ...p, result }))
+        .catch(() => probeId.current === t && setProbe({ ...p, failed: true }))
       return false
     }
     goTo(v.node.id)
     return true
   }
 
-  const turn = sideOf(node)
   const ended = node.ends.map((i) => op.lines[i])
   const namesThrough = (c: TreeNode) => {
     const names = [...new Set(c.lines.map((i) => op.lines[i].name))]
@@ -120,9 +180,18 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
           fen={node.fen}
           orientation={flip ? 'black' : 'white'}
           onMove={onMove}
-          interactive={node.children.length > 0}
+          interactive
           lastMove={node.ply ? [node.from, node.to] : null}
-          arrows={tab === 'explore' ? arrowsFor(node.children) : []}
+          arrows={
+            tab !== 'explore'
+              ? []
+              : [
+                  ...arrowsFor(node.children),
+                  ...(probe
+                    ? [{ startSquare: probe.from, endSquare: probe.to, color: probe.result ? COLOR[probe.result.verdict.kind] : 'rgba(155,154,141,.9)' }]
+                    : []),
+                ]
+          }
         />
         <div className="explore-nav" role="group" aria-label="Moverse por la línea">
           <button className="icon-btn" aria-label="Al principio" onClick={() => goTo('')} disabled={!node.ply}>
@@ -187,7 +256,7 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
             ) : (
               (node.note || node.mark) && (
                 <p className={`lesson note-${kindOf(node)}`}>
-                  <strong>{moveLabel(node)}</strong> <MarkTag n={node} /> {node.note ? fig(node.note) : ''}
+                  <strong>{fig(moveLabel(node))}</strong> <MarkTag n={node} /> {node.note ? fig(node.note) : ''}
                 </p>
               )
             )}
@@ -197,7 +266,33 @@ function Explorer({ op, onBack }: { op: Opening; onBack: () => void }) {
                 <p>{fig(l.idea)}</p>
               </div>
             ))}
-            {msg && <p className="error">{msg}</p>}
+            {probe && (
+              <div className="probe">
+                <RevealParent />
+                <p>
+                  <strong>{fig(probe.san)}</strong> no está en el libro.{' '}
+                  {probe.result ? (
+                    <>
+                      <span className={`mark ${PROBE_MARK[probe.result.verdict.kind]}`}>{probe.result.verdict.label}</span>{' '}
+                      {probe.result.verdict.kind === 'good'
+                        ? 'Según Stockfish es una jugada sana: puedes jugarla, aunque aquí no se estudie.'
+                        : probe.result.best
+                          ? `Stockfish prefiere ${fig(probe.result.best)}.`
+                          : ''}
+                    </>
+                  ) : probe.failed ? (
+                    'No se ha podido analizar ahora.'
+                  ) : (
+                    <span className="muted">
+                      <Loader2 size={14} strokeWidth={1.5} className="spin" /> Stockfish la está mirando…
+                    </span>
+                  )}
+                </p>
+                {probe.result && probe.result.verdict.kind !== 'good' && (
+                  <Explain fenBefore={probe.fen} uci={probe.uci} userColor={probe.mover} bestUci={probe.result.bestUci} />
+                )}
+              </div>
+            )}
             {node.children.length > 0 ? (
               <>
                 <p className="eyebrow">{turn === 'w' ? 'Juegan blancas' : 'Juegan negras'}</p>
@@ -397,7 +492,7 @@ function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b'; onExit
         </ol>
         {node.ply > 0 && node.note && !done && (
           <p className={`lesson note-${kindOf(node)}`}>
-            <strong>{moveLabel(node)}</strong> <MarkTag n={node} /> {fig(node.note)}
+            <strong>{fig(moveLabel(node))}</strong> <MarkTag n={node} /> {fig(node.note)}
           </p>
         )}
         {wrong && (
@@ -415,7 +510,7 @@ function Practice({ op, color, onExit }: { op: Opening; color: 'w' | 'b'; onExit
             </h2>
             {node.note && (
               <p className={`lesson note-${kindOf(node)}`}>
-                <strong>{moveLabel(node)}</strong> {fig(node.note)}
+                <strong>{fig(moveLabel(node))}</strong> {fig(node.note)}
               </p>
             )}
             {ended.length ? (

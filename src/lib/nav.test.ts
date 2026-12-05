@@ -11,6 +11,7 @@ describe('volver atrás', () => {
     expect(parentOf({ name: 'openings' })).toEqual({ name: 'train' })
     expect(parentOf({ name: 'library' })).toEqual({ name: 'train' })
     expect(parentOf({ name: 'opening', id: 'italiana' })).toEqual({ name: 'library' })
+    expect(parentOf({ name: 'punish' })).toEqual({ name: 'library' })
     expect(parentOf({ name: 'review', gameId: 'g1' })).toEqual({ name: 'games' })
     expect(parentOf({ name: 'play' })).toEqual({ name: 'home' })
     expect(parentOf({ name: 'settings' })).toEqual({ name: 'home' })

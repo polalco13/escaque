@@ -175,6 +175,9 @@ export function judge(node: TreeNode, from: string, to: string): Verdict {
   return child.mark === '?' ? { kind: 'mistake', node: child } : { kind: 'good', node: child }
 }
 
+/** «3.Bc4» para las de blancas y «3…Nf6» para las de negras. */
+export const moveLabel = (n: TreeNode) => `${Math.ceil(n.ply / 2)}${n.ply % 2 ? '.' : '…'}${n.san}`
+
 /** Cuántas líneas y trampas tiene una apertura. */
 export const countOf = (op: Opening) => ({
   lines: op.lines.filter((l) => l.kind !== 'trap').length,
