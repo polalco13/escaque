@@ -1,27 +1,44 @@
 # Escaque
 
-Entrenador de ajedrez personal: test de nivel, puzzles con rating, partidas contra Stockfish con análisis y un panel con tu Elo estimado.
+A personal chess trainer that always tells you your level. It estimates your Elo from rated puzzles and games against Stockfish, shows what you need for the next band, and puts your friends' Lichess and Chess.com ratings next to yours.
 
-Publicada en **https://escaque.bitllets-cat.workers.dev** (Cloudflare personal).
+**Live:** [escaque.pol-alcoverro.workers.dev](https://escaque.pol-alcoverro.workers.dev) (the interface is in Spanish)
+
+![Opening library explorer: the Italian Game with Black's replies, arrows and verdicts](docs/screenshot.png)
+
+## What it does
+
+- **Level test.** 15 adaptive puzzles give you a starting Elo in about ten minutes.
+- **Play and review.** Games against Stockfish at ten strengths, then a move-by-move analysis with accuracy and mistakes.
+- **Tactics that teach.** 3,600 rated puzzles, a review queue of the ones you failed and of the mistakes from your own games, hints and practice by theme, plus a three-minute Puzzle Rush.
+- **Openings.** A library of 15 openings and about 90 lines with traps and refutations, an explorer with arrows, practice against an opponent that plays like a 800, 1200 or 1600 player, and spaced repetition for your repertoire.
+- **Endgames.** Basic mates, king and pawn, Lucena and Philidor against Stockfish.
+- **Friends.** Import real games from Lichess and Chess.com, see where you lose them, and compare ratings head to head.
+- **Works like an app.** Installable as a PWA, thumb-friendly board, and progress synced across devices without accounts.
+
+## How it works
+
+- **Rating.** Separate Glicko-2 ratings for puzzles and games. The overall Elo is their mean weighted by the inverse of each variance ([`src/lib/rating.ts`](src/lib/rating.ts)).
+- **Engine.** Stockfish 19 lite, single-threaded WASM, in a Web Worker ([`src/lib/engine.ts`](src/lib/engine.ts)). Levels 1–5 use Skill Level, depth and random moves; 6–10 use `UCI_Elo`. All in-app explanations come from the engine, with no generative AI.
+- **Analysis.** Lichess's public formulas for win probability and accuracy ([`src/lib/analysis.ts`](src/lib/analysis.ts)).
+- **Openings.** Annotated PGN merged into a move tree, with every line checked against Stockfish in a test (`ENGINE=1 npx vitest run src/lib/library.engine.test.ts`).
+- **Sync without accounts.** A random 128-bit code identifies your progress, and `/#sync=<code>` opens it on another device. A Cloudflare Worker stores one compressed JSON per code in D1, keyed by the code's SHA-256 hash, with versioned conditional writes. When two devices collide, the client merges both states and retries ([`worker/index.ts`](worker/index.ts), [`src/lib/merge.ts`](src/lib/merge.ts)).
+
+## Stack
+
+React 19 · TypeScript · Vite · chess.js · react-chessboard · Stockfish (WASM) · Cloudflare Workers + D1 · Vitest
+
+## Run it locally
 
 ```bash
 npm install
-npm run dev     # app + API + D1 local (plugin de Cloudflare para Vite)
-npm test        # tests de la lógica (rating, análisis, plataformas, fusión)
-npm run deploy  # build + wrangler deploy (cuenta personal de Cloudflare)
+npm run dev     # app + API + local D1 (Cloudflare Vite plugin)
+npm test        # rating, analysis, platforms and merge logic
+npm run deploy  # build + wrangler deploy
 ```
 
-## Cómo funciona
+## License
 
-- **Nivel:** Glicko-2 por separado para puzzles y partidas; el Elo estimado es la media ponderada por la fiabilidad de cada uno (`src/lib/rating.ts`, `src/lib/store.ts`).
-- **Motor:** Stockfish 19 lite single-thread (WASM) en un Web Worker (`public/stockfish/`, `src/lib/engine.ts`). Niveles 1–5 con Skill Level, profundidad y jugadas al azar; 6–10 con `UCI_Elo`.
-- **Análisis:** fórmulas públicas de Lichess de probabilidad de ganar y precisión (`src/lib/analysis.ts`).
-- **Puzzles:** 3.600 puzzles de la [base de datos de Lichess](https://database.lichess.org/#puzzles) (CC0), 150 por franja de 100 puntos entre 400 y 2.700 (`public/puzzles.json`).
-- **Datos:** en `localStorage` (`ajedrez:v1`) y, si activas la nube, en D1.
-- **Nube:** sin cuentas. Un código secreto aleatorio (128 bits) identifica tu progreso; el enlace `/#sync=<código>` lo abre en otro dispositivo. El Worker (`worker/index.ts`) guarda un JSON comprimido por código (solo el hash SHA-256 del código) con versión y escritura condicional; si dos dispositivos chocan, el cliente fusiona (`src/lib/merge.ts`) y reintenta.
-- **Amigos:** APIs públicas de Lichess y Chess.com, sin claves.
+GPL-3.0, see [LICENSE](LICENSE).
 
-## Licencias de terceros
-
-- Stockfish: GPL-3.0.
-- Puzzles de Lichess: CC0.
+Third-party content: [Stockfish](https://stockfishchess.org) (GPL-3.0) and puzzles from the [Lichess database](https://database.lichess.org/#puzzles) (CC0), 150 per 100-point band between 400 and 2,700.
