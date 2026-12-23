@@ -13,7 +13,7 @@ A personal chess trainer that always tells you your level. It estimates your Elo
 - **Level test.** 15 adaptive puzzles give you a starting Elo in about ten minutes.
 - **Play and review.** Games against Stockfish at ten strengths, then a move-by-move analysis with accuracy and mistakes.
 - **Tactics that teach.** 3,600 rated puzzles, a review queue of the ones you failed and of the mistakes from your own games, hints and practice by theme, plus a three-minute Puzzle Rush.
-- **Openings.** A library of 15 openings and about 90 lines with traps and refutations, an explorer with arrows, practice against an opponent that plays like a 800, 1200 or 1600 player, and spaced repetition for your repertoire.
+- **Openings.** A library of 15 openings and 82 lines with traps and refutations, an explorer with arrows, practice against an opponent that plays like a 800, 1200 or 1600 player, and spaced repetition for your repertoire.
 - **Endgames.** Basic mates, king and pawn, Lucena and Philidor against Stockfish.
 - **Friends.** Import real games from Lichess and Chess.com, see where you lose them, and compare ratings head to head.
 - **Works like an app.** Installable as a PWA, thumb-friendly board, and progress synced across devices without accounts.
