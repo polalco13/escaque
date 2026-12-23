@@ -1,5 +1,7 @@
 # Escaque
 
+[![CI](https://github.com/polalco13/escaque/actions/workflows/ci.yml/badge.svg)](https://github.com/polalco13/escaque/actions/workflows/ci.yml)
+
 A personal chess trainer that always tells you your level. It estimates your Elo from rated puzzles and games against Stockfish, shows what you need for the next band, and puts your friends' Lichess and Chess.com ratings next to yours.
 
 **Live:** [escaque.pol-alcoverro.workers.dev](https://escaque.pol-alcoverro.workers.dev) (the interface is in Spanish)
